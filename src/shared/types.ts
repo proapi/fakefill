@@ -1,5 +1,6 @@
 import type { Settings } from './storage';
 import type { Action, FieldRules, OptionAction, RulesUpdate, SelectorType, TextAction } from './rules';
+import type { GeneratorsData } from './generators-list';
 
 export type FillScope = 'single' | 'form' | 'page' | 'selection';
 
@@ -13,6 +14,7 @@ export interface FillContext {
   rules?: FieldRules;
   /** The page URL rules are matched against; defaults to location.href. */
   href?: string;
+  generators?: GeneratorsData;
 }
 
 /** What the popup and the Manage Field dialog show about a field. */
@@ -36,6 +38,7 @@ export interface FieldInfo {
 export interface ManageOptions {
   rules: FieldRules;
   href: string;
+  generators?: GeneratorsData;
   onSave(update: RulesUpdate): Promise<void> | void;
 }
 
@@ -43,6 +46,8 @@ export interface ManageOptions {
 export interface FakefillEngine {
   version: number;
   fill(scope: FillScope, target: Element | null, ctx?: FillContext): FillOutcome;
+  /** Fills exactly these fields (page-load monitoring), as a page fill would. */
+  fillFields(fields: Element[], ctx?: FillContext): FillOutcome;
   /** Fills one field with the given action, ignoring rules. */
   fillWith(target: Element, action: Action, ctx?: FillContext): FillOutcome;
   fieldInfo(target: Element, ctx?: FillContext): FieldInfo;

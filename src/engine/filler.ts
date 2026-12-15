@@ -1,4 +1,5 @@
-import { formatDate, isGeneratorId, isoWeek, parseDate, randomDate, type GeneratorId } from './generators';
+import { formatDate, isGeneratorId, isoWeek, parseDate, randomDate } from './generators';
+import { customGenerator, isCustomId } from '../shared/generators-list';
 import { classify, fallback, type Match } from './heuristics';
 import { deepActiveElement, inputType, isContentEditableHost, isUsable, radioGroup } from './collect';
 import { dispatchBlur, dispatchFocus, dispatchInputAndChange, setEditableText, setNativeValue } from './dom';
@@ -31,7 +32,7 @@ function decimalsOf(n: number): number {
 /** A value for <input type=number|range> within min/max and on a step. */
 function numberValue(el: HTMLInputElement, match: Match | null, session: FillSession): string {
   const f = session.f;
-  const o = { ...session.opts, ...match?.options };
+  const o = session.optionsFor('number', match?.options);
   const aMin = parseFloat(el.min);
   const aMax = parseFloat(el.max);
   const isRange = el.type === 'range';
@@ -52,7 +53,7 @@ function numberValue(el: HTMLInputElement, match: Match | null, session: FillSes
 
 /** A value for the date-like input types, within min/max for date and datetime-local. */
 function dateValue(el: HTMLInputElement, type: string, match: Match | null, session: FillSession): string {
-  const o = { ...session.opts, ...match?.options };
+  const o = session.optionsFor('dateTime', match?.options);
   if (type === 'date' || type === 'datetime-local') {
     const min = parseDate(el.min);
     const max = parseDate(el.max);
@@ -105,7 +106,7 @@ function truncate(el: Element, v: string): string {
   return v;
 }
 
-function applyLength(el: Element, v: string, session: FillSession, gen: GeneratorId): string {
+function applyLength(el: Element, v: string, session: FillSession, gen: string): string {
   if (!(isInput(el) || isTextArea(el))) return v;
   const { minLength, maxLength } = el;
   if (minLength > 0 && v.length < minLength) {
@@ -124,19 +125,26 @@ export function textValue(el: Element, session: FillSession, rule: RuleMatch | n
   const action = rule && rule.action.kind !== 'ignore' ? (rule.action as TextAction) : null;
   if (action?.kind === 'static') return truncate(el, action.text);
   const type = isInput(el) ? inputType(el) : '';
-  let gen: GeneratorId | null = null;
-  if (action?.kind === 'generator' && isGeneratorId(action.generator) && !(rule!.type === 'generator-name' && TYPED.has(type))) {
+  let gen: string | null = null;
+  const known = (id: string) => isGeneratorId(id) || (isCustomId(id) && !!customGenerator(id));
+  if (action?.kind === 'generator' && known(action.generator) && !(rule!.type === 'generator-name' && TYPED.has(type))) {
     gen = action.generator;
   }
+  // A value from user code (custom generator or code override) is used as is, even on typed inputs.
+  if (gen && session.hasCode(gen)) return truncate(el, session.value(gen, undefined, el));
   if (isInput(el)) {
-    if (type === 'number' || type === 'range') return numberValue(el, gen ? null : classify(el), session);
-    if (DATE_TYPES.has(type)) return dateValue(el, type, gen ? null : classify(el), session);
+    const auto = gen ? null : classify(el);
+    const codeFor = auto && session.hasCode(auto.generator) ? auto.generator : null;
+    if (codeFor && (type === 'number' || type === 'range' || DATE_TYPES.has(type))) return truncate(el, session.value(codeFor, auto!.options, el));
+    if (type === 'number' || type === 'range') return numberValue(el, auto, session);
+    if (DATE_TYPES.has(type)) return dateValue(el, type, auto, session);
   }
-  const m: Match = gen ? { generator: gen, reason: 'rule' } : classify(el) ?? fallback(el);
+  const m: Match = gen ? { generator: gen as Match['generator'], reason: 'rule' } : classify(el) ?? fallback(el);
   const singleLine = isInput(el);
-  let g = m.generator;
-  if (singleLine && (g === 'paragraph' || g === 'text')) g = 'sentence';
-  let v = session.value(g, m.options);
+  let g: string = m.generator;
+  if (singleLine && (g === 'paragraph' || g === 'text') && !session.hasCode(g)) g = 'sentence';
+  if (session.hasCode(g)) return truncate(el, session.value(g, m.options, el));
+  let v = session.value(g, m.options, el);
   if (singleLine) v = v.replace(/\s*\n+\s*/g, ' ');
   v = applyLength(el, v, session, g);
   v = applyPattern(el, v, session);
@@ -193,7 +201,7 @@ function ruleFor(el: Element, ctx: FillCtx): RuleMatch | null {
     const isText = a.kind === 'generator' || a.kind === 'static' || a.kind === 'ignore';
     return isText ? { type: 'unnamed', rule: undefined as never, action: a as TextAction } : null;
   }
-  return ctx.rules ? findRule(el, ctx.rules, ctx.href) : null;
+  return findRule(el, ctx.rules, ctx.href);
 }
 
 /** Fills the given fields; records undo snapshots in session.entries. Returns how many fields changed. */

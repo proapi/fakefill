@@ -94,7 +94,7 @@ The custom-JS spike is the riskiest one. Run it whenever convenient, but it must
 - [x] **[M1]** Load it in Safari: Settings → Advanced → "Show features for web developers". Then Developer tab → "Allow unsigned extensions" → **Add Temporary Extension…** and pick `dist/`. It is removed when Safari quits or after 24 h.
 - [x] **[M1]** Grant site access: Safari runs no content scripts until the extension is allowed on the site. Choose "Always Allow on Every Website" in the extension's permission prompt, or in Safari → Settings → Extensions.
 - [x] **[M1] Spike: lazy engine injection.** Works in Safari: background `ensureEngine` message + popup injects directly. Check that `scripting.executeScript({target: {tabId, frameIds}, files: [...]})` injects the engine into the right frame quickly enough on the first Cmd+double-click. If it is too slow, put the matcher and filler in the content script but keep faker out of it (generate values in the background via messaging).
-- [ ] **[M3] Spike: running custom JS.** MV3 forbids `eval` in extension pages. Try, in this order:
+- [x] **[M3] Spike: running custom JS.** Result (checked in a WKWebExtension harness, Safari's extension engine): `new Function` works in the content-script isolated world, even on a page with `script-src 'self'`. Extension pages (options, background) refuse eval, also with an `unsafe-eval` CSP or a `sandbox` page. So code runs with `new Function` in the engine, and in the bundled `sval` interpreter on the options page (and as the engine's fallback if eval is ever blocked). MV3 forbids `eval` in extension pages. Options considered:
   - (a) a manifest `sandbox` page in an iframe, using postMessage (this is what the original does on MV3)
   - (b) `scripting.executeScript({world: "MAIN"})` with injected code. Caveats: a page CSP without `unsafe-eval` blocks it on stricter sites, and page scripts can see the code and the `fakeData` API (acceptable for local use).
   - (c) a JS interpreter running inside the extension, e.g. `sval`, or QuickJS compiled to WASM (MV3 allows `wasm-unsafe-eval`). Works whatever the page CSP is; the `fakeData` API is bridged into the interpreter.
@@ -108,7 +108,7 @@ The custom-JS spike is the riskiest one. Run it whenever convenient, but it must
 ## 2. Core engine (`src/engine` + `src/shared`)
 - [x] **[M1]** Storage schema with a version number and migrations from day one: `generators[]`, `fields{named, unnamed, option}`, `settings`. Use `browser.storage.local`.
 - [x] **[M1]** The 20 default generators on top of faker, each with its options (locale, length, format, ranges…). The options UI comes in M3; M1 uses the defaults.
-- [ ] Generator registry: defaults **[M1]** ✅, Static Text and Ignore Field **[M2]** ✅, custom-code overrides and custom generators with order and `/` nesting **[M3]**.
+- [x] Generator registry: defaults **[M1]** ✅, Static Text and Ignore Field **[M2]** ✅, custom-code overrides and custom generators with order and `/` nesting **[M3]** ✅
 - [x] **[M1]** Fill session:
   - id, type (single | form | page | multiple-fields | preview)
   - **one consistent identity per session**: generate first and last name first, then derive Full Name, Email and Username (optionally the company domain) from them, so a filled form looks like one person
@@ -129,7 +129,7 @@ The custom-JS spike is the riskiest one. Run it whenever convenient, but it must
 - [x] **[M1]** Option fields: select (a random non-placeholder option), radio group (pick one), checkbox (random, or a rule).
 - [x] **[M2]** Unique CSS selector generator and an XPath evaluator. CSS selectors use ` >> ` to step into shadow roots.
 - [x] **[M1]** Undo stack: snapshot the values before each fill session and restore them for one field or the whole form.
-- [ ] **[M3]** `fakeData` API exposed to custom code, using the mechanism chosen in the step 1 spike.
+- [x] **[M3]** `fakeData` API exposed to custom code, using the mechanism chosen in the step 1 spike. (`getDatasetValue` throws until datasets exist.)
 
 ## 3. Content script
 - [x] **[M1]** Keep it small: it runs in every frame of every page. It only tracks the last focused input and the last right-clicked element, listens for double-clicks and shortcut keys, and answers messages from the background and popup. The engine (matcher, filler, generators) is injected into the frame on first use (see the spike in section 1).
@@ -140,7 +140,7 @@ The custom-JS spike is the riskiest one. Run it whenever convenient, but it must
   - page **[M1]** ✅: all visible, enabled, non-ignored fields; decide visibility with `el.checkVisibility()`
   - selected fields **[M2]** ✅: inputs inside the current selection range
 - [x] **[M1]** Shadow DOM: traverse open shadow roots (web components) when collecting fields for form and page fills, and when resolving the focused element (`document.activeElement` → `shadowRoot.activeElement`).
-- [ ] **[M3]** Fill on page load, with a `MutationObserver` for fields added later, limited by the URL blacklist/whitelist (+RegEx). On matching URLs the engine is injected at load.
+- [x] **[M3]** Fill on page load, with a `MutationObserver` for fields added later, limited by the URL blacklist/whitelist (+RegEx). On matching URLs the engine is injected at load.
 - [x] **[M2]** In-page "Manage Field" dialog (a shadow-DOM overlay) to choose the generator, static text, ignore, CSS/XPath selector editing with Validate, and save as unnamed field.
 - [x] **[M1]** Iframes: `all_frames`, route messages and engine injection to the right frame.
 
@@ -156,21 +156,21 @@ The custom-JS spike is the riskiest one. Run it whenever convenient, but it must
 - [x] **[M1]** Link to the options page (minimal options page: data language, skip `autocomplete=off`).
 
 ## 6. Options page
-- [ ] **[M3] Generators**: list the defaults (with option controls and a "Custom Code" override) and the custom ones (add, edit, delete, drag to reorder, `/` nesting). Include a code editor (CodeMirror, or a plain textarea at first) and a "Test" button that shows a preview value.
+- [x] **[M3] Generators**: list the defaults (with option controls and a "Custom Code" override) and the custom ones (add, edit, delete, drag to reorder, `/` nesting). Include a code editor (CodeMirror, or a plain textarea at first) and a "Test" button that shows a preview value. (Plain textarea with Tab indent; ↑/↓ buttons next to drag and drop.)
 - [x] **[M2] Fields**: tables of named, unnamed and option rules. Edit the generator, selector, URL/RegEx and priority; delete rules. Rules are created only from the page side, as in the original.
-- [ ] **Settings**:
+- [x] **Settings**:
   - icon action **[M2]** ✅
   - main shortcuts (double-click combos) **[M2]** ✅
   - custom shortcut slots **[M2]** ✅
   - context menu on/off **[M2]** ✅
-  - fill on page load + monitor DOM + URL list **[M3]**
+  - fill on page load + monitor DOM + URL list **[M3]** ✅
   - developer: ignore `autocomplete=off` **[M2]** ✅
   - default locale **[M2]** ✅
-- [ ] **[M3] Backup & Restore**: JSON export with checkboxes for sections, and import with overwrite or merge per section.
+- [x] **[M3] Backup & Restore**: JSON export with checkboxes for sections, and import with overwrite or merge per section. (Settings are always replaced: merging them means the same.)
 
 ## 7. Testing
 - [ ] **[M1 onwards]** (M1 coverage done) Unit tests (vitest + jsdom) for generators, the matcher (rule priority, heuristics), selector and XPath helpers, and the undo stack.
-- [ ] **[M1 onwards]** (M1 fixtures done; strict-CSP page left for M3) `test-pages/`: static HTML fixtures covering:
+- [x] **[M1 onwards]** (strict-CSP page added in M3: `csp.html`) `test-pages/`: static HTML fixtures covering:
   - plain forms and forms without `<form>`
   - inputs linked to a form with `form="id"`
   - React and Vue controlled inputs
@@ -188,5 +188,5 @@ The custom-JS spike is the riskiest one. Run it whenever convenient, but it must
 ## 8. Nice to have / later
 - [ ] Datasets (CSV import) + `getDatasetValue`.
 - [ ] Integrations for custom widgets (React Select, MUI, Vuetify, Angular Material, Google Forms).
-- [ ] "Loaded libraries" for custom code: bundle faker and expose it as `faker` inside custom code.
+- [x] "Loaded libraries" for custom code: bundle faker and expose it as `faker` inside custom code. (Done in M3.)
 - [ ] iOS/iPadOS build (the converter can create one too).

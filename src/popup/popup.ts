@@ -1,5 +1,6 @@
 import { api } from '../shared/api';
-import { DEFAULT_GENERATORS } from '../shared/generators-list';
+import { generatorChoices, setCustomGenerators } from '../shared/generators-list';
+import { loadData } from '../shared/storage';
 import { describeAction, type Action } from '../shared/rules';
 import { callContent, fillInFrames, focusedFrame, frameStates, injectEngine, pageFrames, undoFrame, type FrameState } from '../shared/tabs';
 import type { FieldInfo } from '../shared/types';
@@ -49,7 +50,7 @@ function showPicker(tabId: number, frame: FrameState, info: FieldInfo): void {
   picker.append(new Option('Automatic (' + info.auto + ')', ''));
   const group = document.createElement('optgroup');
   group.label = 'Generators';
-  for (const g of DEFAULT_GENERATORS) group.append(new Option(g.label, 'g:' + g.id));
+  for (const g of generatorChoices()) group.append(new Option(g.label, 'g:' + g.id));
   picker.append(group, new Option('Static text…', 'static'), new Option('Ignore field', 'ignore'));
   const a = info.ruleType === 'generator-name' ? null : info.action;
   picker.value = !a ? '' : a.kind === 'generator' ? 'g:' + a.generator : a.kind;
@@ -78,6 +79,7 @@ async function main(): Promise<void> {
     window.close();
   });
 
+  setCustomGenerators((await loadData()).generators.custom);
   const [tab] = await api.tabs.query({ active: true, currentWindow: true });
   const tabId = tab?.id;
   if (tabId == null) return showMessage('No active tab.');

@@ -21,6 +21,8 @@ const options = {
   format: 'iife',
   target: ['safari16'],
   legalComments: 'none',
+  minify: !watch,
+  sourcemap: 'linked',
   logLevel: 'info',
 };
 

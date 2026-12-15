@@ -1,5 +1,9 @@
 import { api } from '../shared/api';
-import { DEFAULT_GENERATORS } from '../shared/generators-list';
+import { generatorChoices, setCustomGenerators } from '../shared/generators-list';
+import type { App } from './app';
+import { renderBackup } from './backup';
+import { renderGenerators } from './generators';
+import { checkbox, empty, h, selectOf, setting, table } from './ui';
 import {
   describeAction,
   isValidRegex,
@@ -27,25 +31,14 @@ import {
   type Modifiers,
   type ShortcutAction,
   type StoredData,
+  isValidRegexPattern,
 } from '../shared/storage';
-
-type Child = Node | string | null | undefined | false;
-
-function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...children: Child[]): HTMLElementTagNameMap[K] {
-  const el = document.createElement(tag);
-  for (const [k, v] of Object.entries(props)) {
-    if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v as EventListener);
-    else if (k === 'class') el.className = String(v);
-    else if (k in el) (el as unknown as Record<string, unknown>)[k] = v;
-    else el.setAttribute(k, String(v));
-  }
-  for (const c of children) if (c !== null && c !== undefined && c !== false) el.append(c);
-  return el;
-}
 
 const content = document.getElementById('content')!;
 let data: StoredData;
-let tab: 'fields' | 'settings' = location.hash === '#settings' ? 'settings' : 'fields';
+type Tab = 'generators' | 'fields' | 'settings' | 'backup';
+const TABS: Tab[] = ['generators', 'fields', 'settings', 'backup'];
+let tab: Tab = TABS.find((t) => '#' + t === location.hash) ?? 'fields';
 /** Row being edited ("named:<key>", "unnamed:<id>", "option:<id>"); re-renders keep it open. */
 let editing: string | null = null;
 
@@ -65,8 +58,9 @@ async function save(change: (d: StoredData) => void): Promise<void> {
 
 function textActionEditor(a: TextAction) {
   const sel = h('select', {});
-  for (const g of DEFAULT_GENERATORS) sel.append(new Option(g.label, 'g:' + g.id));
-  if (a.kind === 'generator' && !DEFAULT_GENERATORS.some((g) => g.id === a.generator)) sel.append(new Option(a.generator, 'g:' + a.generator));
+  const choices = generatorChoices();
+  for (const g of choices) sel.append(new Option(g.label, 'g:' + g.id));
+  if (a.kind === 'generator' && !choices.some((g) => g.id === a.generator)) sel.append(new Option(a.generator + ' (missing)', 'g:' + a.generator));
   sel.append(new Option('Static text', 'static'), new Option('Ignore field', 'ignore'));
   sel.value = a.kind === 'generator' ? 'g:' + a.generator : a.kind;
   const text = h('input', { value: a.kind === 'static' ? a.text : '', placeholder: 'Text' });
@@ -123,12 +117,6 @@ function editButtons(onSave: () => void, error: HTMLElement): HTMLTableCellEleme
     h('button', { class: 'secondary', onclick: () => ((editing = null), render()) }, 'Cancel'),
     error);
 }
-
-function table(headers: string[], rows: HTMLTableRowElement[]): HTMLElement {
-  return h('table', {}, h('thead', {}, h('tr', {}, ...headers.map((t) => h('th', {}, t)))), h('tbody', {}, ...rows));
-}
-
-const empty = (text: string) => h('p', { class: 'empty' }, text);
 
 function namedRow(key: string, r: NamedRule): HTMLTableRowElement {
   const id = 'named:' + key;
@@ -244,21 +232,6 @@ function renderFields(f: FieldRules): HTMLElement {
 
 // ---------------------------------------------------------------- settings
 
-function setting(label: string, control: Node, note?: string): HTMLElement {
-  return h('label', { class: 'setting' }, h('span', {}, label), control, note ? h('span', { class: 'note' }, note) : null);
-}
-
-function selectOf<T extends string>(options: [T, string][], value: T, onChange: (v: T) => void): HTMLSelectElement {
-  const sel = h('select', {}, ...options.map(([v, l]) => new Option(l, v)));
-  sel.value = value;
-  sel.addEventListener('change', () => onChange(sel.value as T));
-  return sel;
-}
-
-function checkbox(checked: boolean, onChange: (v: boolean) => void): HTMLInputElement {
-  return h('input', { type: 'checkbox', checked, onchange: (e: Event) => onChange((e.target as HTMLInputElement).checked) });
-}
-
 const MOD_KEYS: [keyof Modifiers, string][] = [['meta', '⌘'], ['ctrl', '⌃'], ['alt', '⌥'], ['shift', '⇧']];
 const sameMods = (a: Modifiers, b: Modifiers) => MOD_KEYS.every(([k]) => a[k] === b[k]);
 
@@ -327,7 +300,7 @@ function recorder(index: number, error: HTMLElement): HTMLButtonElement {
 
 function shortcutRow(index: number, error: HTMLElement): HTMLTableRowElement {
   const s = data.settings.shortcuts[index];
-  const generator = selectOf(DEFAULT_GENERATORS.map((g) => [g.id, g.label] as [string, string]), s.generator, (v) =>
+  const generator = selectOf(generatorChoices().map((g) => [g.id, g.label] as [string, string]), s.generator, (v) =>
     save((d) => (d.settings.shortcuts[index].generator = v)));
   generator.hidden = s.action !== 'generator';
   return h('tr', {},
@@ -350,6 +323,45 @@ function menuStatusLine(): HTMLElement {
         : 'Context menu: ' + st.created + ' items created at ' + new Date(st.at).toLocaleTimeString() + '.';
   return h('p', { class: st?.errors.length ? 'error' : 'note' }, text, ' ',
     h('button', { class: 'secondary', onclick: () => void api.runtime.sendMessage({ type: 'rebuildMenus' }) }, 'Rebuild'));
+}
+
+function urlRow(index: number, error: HTMLElement): HTMLTableRowElement {
+  const u = data.settings.pageLoad.urls[index];
+  const pattern = h('input', { value: u.pattern, placeholder: 'https://localhost:3000/*', spellcheck: false });
+  const regex = h('input', { type: 'checkbox', checked: u.regex });
+  const commit = () => {
+    const p = pattern.value.trim();
+    if (regex.checked && !isValidRegexPattern(p)) return void (error.textContent = 'Invalid regular expression: ' + p);
+    error.textContent = '';
+    void save((d) => (d.settings.pageLoad.urls[index] = { pattern: p, regex: regex.checked }));
+  };
+  pattern.addEventListener('change', commit);
+  regex.addEventListener('change', commit);
+  return h('tr', {},
+    h('td', {}, pattern),
+    h('td', {}, h('label', {}, regex, ' RegEx')),
+    h('td', { class: 'actions' }, h('button', { class: 'secondary', onclick: () => save((d) => d.settings.pageLoad.urls.splice(index, 1)) }, 'Delete')));
+}
+
+let urlError: HTMLElement | null = null;
+
+function renderPageLoad(): HTMLElement[] {
+  const p = data.settings.pageLoad;
+  urlError ??= h('p', { class: 'error' });
+  return [
+    h('h2', {}, 'Fill on page load'),
+    setting('Fill all fields', checkbox(p.enabled, (v) => save((d) => (d.settings.pageLoad.enabled = v))), 'when a matching page loads'),
+    setting('Monitor DOM changes', checkbox(p.monitor, (v) => save((d) => (d.settings.pageLoad.monitor = v))),
+      'Also fill fields added later (fields only hidden with CSS are not picked up when shown)'),
+    setting('Pages', selectOf<'whitelist' | 'blacklist'>([
+      ['whitelist', 'Only the pages listed below'],
+      ['blacklist', 'Every page except those listed below'],
+    ], p.mode, (v) => save((d) => (d.settings.pageLoad.mode = v)))),
+    h('p', { class: 'note' }, 'An entry matches URLs that start with it; * matches anything. With RegEx it is a regular expression tested against the full URL.'),
+    p.urls.length ? table(['URL', '', ''], p.urls.map((_, i) => urlRow(i, urlError!))) : empty('No URLs yet.'),
+    urlError,
+    h('p', {}, h('button', { class: 'secondary', onclick: () => save((d) => d.settings.pageLoad.urls.push({ pattern: '', regex: false })) }, 'Add URL')),
+  ];
 }
 
 let modsError: HTMLElement | null = null;
@@ -383,14 +395,35 @@ function renderSettings(): HTMLElement {
       'The slots below work on every page Fakefill runs on.'),
     table(['#', 'Keys', 'Action', ''], s.shortcuts.map((_, i) => shortcutRow(i, keysError!))),
     keysError,
+    ...renderPageLoad(),
   );
 }
 
 // ---------------------------------------------------------------- page
 
+const app: App = {
+  get data() {
+    return data;
+  },
+  save,
+  render,
+  get editing() {
+    return editing;
+  },
+  set editing(v) {
+    editing = v;
+  },
+};
+
 function render(): void {
+  setCustomGenerators(data.generators.custom);
   document.querySelectorAll<HTMLButtonElement>('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
-  content.replaceChildren(tab === 'fields' ? renderFields(data.fields) : renderSettings());
+  content.replaceChildren(
+    tab === 'generators' ? renderGenerators(app)
+    : tab === 'fields' ? renderFields(data.fields)
+    : tab === 'backup' ? renderBackup(app)
+    : renderSettings(),
+  );
 }
 
 async function main(): Promise<void> {

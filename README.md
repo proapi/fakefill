@@ -8,6 +8,13 @@ A Safari Web Extension for local use that fills inputs and forms with fake data.
 - **Right-click a field → Fakefill**: pick a generator (it's remembered for that field), fill the form, page or selected fields, open "Manage field…", undo
 - **Keyboard**: ⌃⇧1 to fill the field, ⌃⇧2 the form, ⌃⇧3 the page, ⌃⇧4 to manage the field (if Safari honours extension commands), plus 10 configurable shortcuts in Options → Settings
 - **Rules** (Options → Fields): named rules match a field's name/id on any site. Unnamed rules match page URL (or RegEx) + CSS/XPath selector; in CSS, `a >> b` steps into a shadow root.
+- **Generators** (Options → Generators): change a default's options or language, replace it with your own JavaScript, add code that runs before/after it, or add custom generators (`Shop/Coupon` nests in the context menu). Code is a function body that returns the value and gets `fakeData`, `faker` and `element`. A field named like a generator uses it.
+- **Fill on page load** (Options → Settings): fill pages matching a URL list (whitelist or blacklist, prefix with `*` or RegEx), optionally also fields added later.
+- **Backup** (Options → Backup): export generators, fields and settings as JSON; import by merging or overwriting.
+
+### Custom code: `fakeData`
+
+`getGeneratorValue(name)`, `getLastGeneratedValue(name)` (e.g. a confirm field), `getFakeValue(fieldName)`, `fillElement(el)`, `getGeneratorMatchForElement(el)`, `getUniqueSelector(el)`, `triggerInputChangeEvent(el, eventName?)`, `getFillSessionId()`, `getFillSessionType()` (single · form · page · multiple-fields · preview), `getCurrentGeneratorLabel()`. Code must return synchronously. On pages it runs in the extension's isolated world with `new Function`, which the page's CSP doesn't block; the options page's Test button (where eval is forbidden) runs it in the bundled [sval](https://github.com/Siubaak/sval) interpreter.
 
 ## Develop
 
@@ -32,7 +39,7 @@ npm run fixtures     # serve test-pages/ on http://127.0.0.1:5179 for manual tes
 ## Layout
 
 - `src/content/`: always-loaded content script (focus tracking, double-click triggers, popup bridge)
-- `src/engine/`: fill engine (faker generators, heuristics, filler, undo), injected into a frame on first use
+- `src/engine/`: fill engine (faker generators, heuristics, filler, rules, custom code, undo), injected into a frame on first use
 - `src/background/`: injects the engine on request, initialises storage
 - `src/popup/`, `src/options/`: toolbar popup and options page; HTML/CSS in `public/`
 - `src/shared/`: storage schema, settings, shared types

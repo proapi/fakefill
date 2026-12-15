@@ -1,5 +1,5 @@
 /** The in-page "Manage field" dialog (shadow-DOM overlay). Saving goes through opts.onSave. */
-import { DEFAULT_GENERATORS } from '../shared/generators-list';
+import { generatorChoices } from '../shared/generators-list';
 import {
   isValidRegex,
   newRuleId,
@@ -76,7 +76,7 @@ export function openManageDialog(target: Element, opts: ManageOptions): HTMLElem
   } else {
     actionOptions =
       '<option value="">Automatic (' + esc(info.auto) + ')</option><optgroup label="Generators">' +
-      DEFAULT_GENERATORS.map((g) => '<option value="g:' + g.id + '">' + esc(g.label) + '</option>').join('') +
+      generatorChoices().map((g) => '<option value="g:' + esc(g.id) + '">' + esc(g.label) + '</option>').join('') +
       '</optgroup><option value="static">Static text</option><option value="ignore">Ignore field</option>';
   }
   const choices = info.options.map((o) => '<option value="' + esc(o.value) + '">' + esc(o.label) + '</option>').join('');

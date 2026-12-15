@@ -4,6 +4,7 @@
  */
 import { api } from '../shared/api';
 import { DEFAULT_GENERATORS } from '../shared/generators-list';
+import type { CustomGenerator } from '../shared/generators-list';
 import { loadData, MENU_STATUS_KEY, migrate, STORAGE_KEY, type StoredData } from '../shared/storage';
 import { activeTabId, callContent, fillFocused, fillPage } from '../shared/tabs';
 import type { CommandName, MenuMessage } from '../shared/types';
@@ -31,6 +32,31 @@ function createItem(props: chrome.contextMenus.CreateProperties): Promise<string
   });
 }
 
+/** Custom generators after the defaults; a "/" in a name makes a nested submenu ("Shop/Coupon"). */
+function addCustomGenerators(
+  list: CustomGenerator[],
+  add: (id: string, title: string | null, contexts: Ctx, parentId?: string) => void,
+): void {
+  if (!list.length) return;
+  add('sep-custom', null, ['editable'], ROOT);
+  const folders = new Set<string>();
+  for (const g of list) {
+    const parts = g.name.split('/').map((p) => p.trim()).filter(Boolean);
+    if (!parts.length) continue;
+    let parent = ROOT;
+    for (let i = 0; i < parts.length - 1; i++) {
+      const path = parts.slice(0, i + 1).join('/');
+      const id = 'genfolder:' + path;
+      if (!folders.has(path)) {
+        folders.add(path);
+        add(id, parts[i], ['editable'], parent);
+      }
+      parent = id;
+    }
+    add('gen:' + g.id, parts[parts.length - 1], ['editable'], parent);
+  }
+}
+
 function rebuildMenus(data: StoredData): void {
   menuQueue = menuQueue.then(async () => {
     const errors: string[] = [];
@@ -49,6 +75,7 @@ function rebuildMenus(data: StoredData): void {
       };
       add(ROOT, 'Fakefill', ['editable', 'page', 'selection']);
       for (const g of DEFAULT_GENERATORS) add('gen:' + g.id, g.label, ['editable'], ROOT);
+      addCustomGenerators(data.generators.custom, add);
       add('sep-fill', null, ['editable'], ROOT);
       add('fill-form', 'Fill entire form', ['editable'], ROOT);
       add('fill-page', 'Fill entire page', ['editable', 'page'], ROOT);
@@ -73,14 +100,21 @@ async function applyIconAction(data: StoredData): Promise<void> {
   await api.action.setPopup({ popup: data.settings.iconAction === 'popup' ? 'popup.html' : '' });
 }
 
+let menuKey = '';
+
 function applySettings(data: StoredData): void {
-  rebuildMenus(data);
+  // Rules change often (autolearn); rebuild the menu only when what it shows changed.
+  const key = JSON.stringify([data.settings.contextMenu, data.generators.custom.map((g) => [g.id, g.name])]);
+  if (key !== menuKey) {
+    menuKey = key;
+    rebuildMenus(data);
+  }
   void applyIconAction(data);
 }
 
 // Runs on every wake of the non-persistent background page, and again on install/startup in case
 // the browser dropped the menu while the page was asleep.
-const refresh = () => void loadData().then(applySettings).catch((err) => console.warn('[Fakefill]', err));
+const refresh = () => void loadData().then((d) => { menuKey = ''; applySettings(d); }).catch((err) => console.warn('[Fakefill]', err));
 refresh();
 api.runtime.onInstalled.addListener(refresh);
 api.runtime.onStartup?.addListener(refresh);

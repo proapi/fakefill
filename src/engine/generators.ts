@@ -3,48 +3,15 @@ import { faker as fakerPl } from '@faker-js/faker/locale/pl';
 import type { Faker } from '@faker-js/faker';
 import type { Locale } from '../shared/storage';
 
-import { DEFAULT_GENERATORS, type DefaultGeneratorId } from '../shared/generators-list';
+import { DEFAULT_GENERATORS, DEFAULT_OPTIONS, type DefaultGeneratorId, type GenOptions } from '../shared/generators-list';
 
-export { DEFAULT_GENERATORS, type DefaultGeneratorId };
+export { DEFAULT_GENERATORS, DEFAULT_OPTIONS, type DefaultGeneratorId, type GenOptions };
 
 /** Defaults plus internal generators used only by the type fallback. */
 export type GeneratorId = DefaultGeneratorId | 'url' | 'color';
 
 const GENERATOR_IDS = new Set<string>([...DEFAULT_GENERATORS.map((x) => x.id), 'url', 'color']);
 export const isGeneratorId = (id: string): id is GeneratorId => GENERATOR_IDS.has(id);
-
-export interface GenOptions {
-  passwordLength: number;
-  passwordMemorable: boolean;
-  /** '' = the locale's national format; otherwise # is replaced by a digit. */
-  phoneFormat: string;
-  wordCount: number;
-  sentencesPerParagraph: number;
-  paragraphsPerText: number;
-  /** ISO dates. */
-  dateFrom: string;
-  dateTo: string;
-  /** Tokens: yyyy MM dd HH mm ss. */
-  dateFormat: string;
-  numberMin: number;
-  numberMax: number;
-  numberDecimals: number;
-}
-
-export const DEFAULT_OPTIONS: GenOptions = {
-  passwordLength: 14,
-  passwordMemorable: false,
-  phoneFormat: '',
-  wordCount: 3,
-  sentencesPerParagraph: 4,
-  paragraphsPerText: 3,
-  dateFrom: '1960-01-01',
-  dateTo: '2030-12-31',
-  dateFormat: 'yyyy-MM-dd',
-  numberMin: 0,
-  numberMax: 1000,
-  numberDecimals: 0,
-};
 
 /** Generators whose value is generated once per fill session and reused (confirm fields, consistent identity). */
 export const STABLE: ReadonlySet<GeneratorId> = new Set<GeneratorId>([

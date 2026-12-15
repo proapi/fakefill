@@ -25,3 +25,16 @@ td input[type='checkbox'] { width: auto; }
 .action-editor { display: flex; flex-direction: column; gap: 4px; }
 .recorder { min-width: 120px; }
 .danger { background: #dc2626; color: #fff; }
+textarea.code { width: 100%; box-sizing: border-box; font-family: ui-monospace, Menlo, monospace; font-size: 12px; margin: 6px 0; }
+.editor-row > td { background: rgba(127, 127, 127, 0.06); padding: 12px; }
+.editor-row h3 { margin: 0 0 10px; font-size: 14px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px 16px; margin-bottom: 10px; }
+.grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.grid label.inline, label.inline { flex-direction: row; align-items: center; gap: 6px; }
+.grid input:not([type='checkbox']), .grid select { width: 100%; }
+.buttons { display: flex; gap: 8px; margin: 8px 0; }
+.preview code { font-family: ui-monospace, Menlo, monospace; white-space: pre-wrap; }
+.handle { cursor: grab; color: var(--muted); width: 1%; }
+tr.drop td { border-top: 2px solid #4f46e5; }
+details { margin: 6px 0; }
+summary { cursor: pointer; color: var(--muted); }

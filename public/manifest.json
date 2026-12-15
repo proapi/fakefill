@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Fakefill",
   "short_name": "Fakefill",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Fills inputs and forms with fake data. Cmd+double-click a field, Cmd+Shift+double-click for the whole form.",
   "icons": {
     "16": "icons/16.png",

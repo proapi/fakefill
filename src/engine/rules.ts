@@ -1,5 +1,5 @@
 /** Matching fields against stored rules, and building rules for a field. */
-import { DEFAULT_GENERATORS, generatorLabel } from '../shared/generators-list';
+import { findGeneratorByName, generatorLabel } from '../shared/generators-list';
 import {
   emptyRules,
   namedKey,
@@ -33,14 +33,8 @@ export function isOptionField(el: Element): el is HTMLSelectElement | HTMLInputE
   return isSelect(el) || (isInput(el) && (el.type === 'checkbox' || el.type === 'radio'));
 }
 
-const compact = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
-
-/** A generator whose name equals the field's name ("email", "first_name" -> First Name). */
-export function generatorByName(name: string): string | null {
-  const k = compact(name);
-  if (!k) return null;
-  return DEFAULT_GENERATORS.find((g) => compact(g.label) === k || compact(g.id) === k)?.id ?? null;
-}
+/** A generator whose name equals the field's name ("email", "first_name" -> First Name; custom names too). */
+export const generatorByName = findGeneratorByName;
 
 function fieldNames(el: Element): string[] {
   return [el.getAttribute('name') ?? '', el.id].map((s) => s.trim()).filter(Boolean);

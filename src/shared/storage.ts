@@ -1,5 +1,6 @@
 import { api } from './api';
 import { emptyRules, type FieldRules } from './rules';
+import { emptyDefaultConfig, emptyGenerators, isDefaultGeneratorId, type GeneratorsData } from './generators-list';
 
 export type Locale = 'en' | 'pl';
 
@@ -30,6 +31,55 @@ export interface Shortcut {
 
 export const SHORTCUT_SLOTS = 10;
 
+/** A page-load URL list entry: a URL prefix (with * wildcards), or a RegEx on the full URL. */
+export interface UrlPattern {
+  pattern: string;
+  regex: boolean;
+}
+
+export interface PageLoadSettings {
+  /** Fill all fields when a page loads. */
+  enabled: boolean;
+  /** Also fill fields added to the page later. */
+  monitor: boolean;
+  /** blacklist: every page except the listed ones; whitelist: only the listed ones. */
+  mode: 'blacklist' | 'whitelist';
+  urls: UrlPattern[];
+}
+
+const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+export function isValidRegexPattern(s: string): boolean {
+  try {
+    new RegExp(s);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Whether a URL-list entry matches href. */
+export function urlPatternMatches(u: UrlPattern, href: string): boolean {
+  const p = u.pattern.trim();
+  if (!p) return false;
+  if (u.regex) {
+    try {
+      return new RegExp(p).test(href);
+    } catch {
+      return false;
+    }
+  }
+  const re = new RegExp('^' + p.split('*').map(escapeRegex).join('.*'), 'i');
+  return re.test(href);
+}
+
+/** Whether page-load filling applies to href. */
+export function pageLoadApplies(p: PageLoadSettings, href: string): boolean {
+  if (!p.enabled) return false;
+  const listed = p.urls.some((u) => urlPatternMatches(u, href));
+  return p.mode === 'whitelist' ? listed : !listed;
+}
+
 export interface Settings {
   locale: Locale;
   /** Modifiers held during a double-click that fill one field. */
@@ -44,17 +94,18 @@ export interface Settings {
   contextMenu: boolean;
   /** Configurable keyboard shortcuts, handled by the content script. */
   shortcuts: Shortcut[];
+  pageLoad: PageLoadSettings;
 }
 
 export interface StoredData {
   version: number;
-  /** Custom generators and overrides (M3). */
-  generators: unknown[];
+  /** Overrides of the default generators, and custom generators. */
+  generators: GeneratorsData;
   fields: FieldRules;
   settings: Settings;
 }
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 export const STORAGE_KEY = 'data';
 
 export const emptyShortcut = (): Shortcut => ({ combo: null, action: 'fillField', generator: 'fullName' });
@@ -67,6 +118,7 @@ export const DEFAULT_SETTINGS: Settings = {
   iconAction: 'popup',
   contextMenu: true,
   shortcuts: Array.from({ length: SHORTCUT_SLOTS }, emptyShortcut),
+  pageLoad: { enabled: false, monitor: true, mode: 'whitelist', urls: [] },
 };
 
 function cloneSettings(s: Settings): Settings {
@@ -75,18 +127,51 @@ function cloneSettings(s: Settings): Settings {
     fillFieldModifiers: { ...s.fillFieldModifiers },
     fillFormModifiers: { ...s.fillFormModifiers },
     shortcuts: s.shortcuts.map((x) => ({ ...x, combo: x.combo && { ...x.combo } })),
+    pageLoad: { ...s.pageLoad, urls: s.pageLoad.urls.map((u) => ({ ...u })) },
   };
 }
 
 export function defaultData(): StoredData {
-  return { version: SCHEMA_VERSION, generators: [], fields: emptyRules(), settings: cloneSettings(DEFAULT_SETTINGS) };
+  return { version: SCHEMA_VERSION, generators: emptyGenerators(), fields: emptyRules(), settings: cloneSettings(DEFAULT_SETTINGS) };
 }
 
 /** Migrations keyed by the version they upgrade from. Add one per schema bump. */
 const MIGRATIONS: Record<number, (data: any) => any> = {
   // v2: rules, icon action, context menu and shortcut settings (all filled in from defaults).
   1: (d) => ({ ...d, version: 2 }),
+  // v3: generators become { defaults, custom } (v2 always stored []); page-load settings.
+  2: (d) => ({ ...d, version: 3, generators: Array.isArray(d.generators) ? emptyGenerators() : d.generators }),
 };
+
+function normalizeGenerators(raw: any): GeneratorsData {
+  const out = emptyGenerators();
+  if (!raw || typeof raw !== 'object') return out;
+  if (raw.defaults && typeof raw.defaults === 'object') {
+    for (const [id, c] of Object.entries(raw.defaults as Record<string, any>)) {
+      if (!isDefaultGeneratorId(id) || !c || typeof c !== 'object') continue;
+      out.defaults[id] = { ...emptyDefaultConfig(), ...c, options: { ...(c.options ?? {}) } };
+    }
+  }
+  if (Array.isArray(raw.custom)) {
+    out.custom = raw.custom
+      .filter((g: any) => g && typeof g.id === 'string' && typeof g.name === 'string')
+      .map((g: any) => ({ id: g.id, name: g.name, code: String(g.code ?? ''), locale: g.locale === 'en' || g.locale === 'pl' ? g.locale : '' }));
+  }
+  return out;
+}
+
+function normalizePageLoad(raw: any): PageLoadSettings {
+  const base = DEFAULT_SETTINGS.pageLoad;
+  const p = raw && typeof raw === 'object' ? raw : {};
+  return {
+    enabled: typeof p.enabled === 'boolean' ? p.enabled : base.enabled,
+    monitor: typeof p.monitor === 'boolean' ? p.monitor : base.monitor,
+    mode: p.mode === 'blacklist' ? 'blacklist' : 'whitelist',
+    urls: Array.isArray(p.urls)
+      ? p.urls.filter((u: any) => u && typeof u.pattern === 'string').map((u: any) => ({ pattern: u.pattern, regex: !!u.regex }))
+      : [],
+  };
+}
 
 function normalizeShortcuts(raw: unknown): Shortcut[] {
   const list = Array.isArray(raw) ? raw : [];
@@ -108,7 +193,7 @@ export function migrate(raw: unknown): StoredData {
   const f = d.fields ?? {};
   return {
     version: Math.max(d.version, SCHEMA_VERSION),
-    generators: Array.isArray(d.generators) ? d.generators : base.generators,
+    generators: normalizeGenerators(d.generators),
     fields: {
       named: f.named && typeof f.named === 'object' && !Array.isArray(f.named) ? f.named : {},
       unnamed: Array.isArray(f.unnamed) ? f.unnamed : [],
@@ -120,6 +205,7 @@ export function migrate(raw: unknown): StoredData {
       fillFieldModifiers: { ...base.settings.fillFieldModifiers, ...(s.fillFieldModifiers ?? {}) },
       fillFormModifiers: { ...base.settings.fillFormModifiers, ...(s.fillFormModifiers ?? {}) },
       shortcuts: normalizeShortcuts(s.shortcuts),
+      pageLoad: normalizePageLoad(s.pageLoad),
     },
   };
 }

@@ -1,4 +1,10 @@
-/** The 20 default generators, in UI order. Faker-free, so the popup, options page and background can use it. */
+/**
+ * Generator definitions shared by every bundle: the 20 defaults, their options, the user's
+ * overrides and custom generators. Faker-free, so the popup, options page and background can use it.
+ */
+import type { Locale } from './storage';
+
+/** The 20 default generators, in UI order. */
 export const DEFAULT_GENERATORS = [
   { id: 'fullName', label: 'Full Name' },
   { id: 'firstName', label: 'First Name' },
@@ -24,8 +30,127 @@ export const DEFAULT_GENERATORS = [
 
 export type DefaultGeneratorId = (typeof DEFAULT_GENERATORS)[number]['id'];
 
+export const isDefaultGeneratorId = (id: string): id is DefaultGeneratorId => DEFAULT_GENERATORS.some((g) => g.id === id);
+
+export interface GenOptions {
+  passwordLength: number;
+  passwordMemorable: boolean;
+  /** '' = the locale's national format; otherwise # is replaced by a digit. */
+  phoneFormat: string;
+  wordCount: number;
+  sentencesPerParagraph: number;
+  paragraphsPerText: number;
+  /** ISO dates. */
+  dateFrom: string;
+  dateTo: string;
+  /** Tokens: yyyy MM dd HH mm ss. */
+  dateFormat: string;
+  numberMin: number;
+  numberMax: number;
+  numberDecimals: number;
+}
+
+export const DEFAULT_OPTIONS: GenOptions = {
+  passwordLength: 14,
+  passwordMemorable: false,
+  phoneFormat: '',
+  wordCount: 3,
+  sentencesPerParagraph: 4,
+  paragraphsPerText: 3,
+  dateFrom: '1960-01-01',
+  dateTo: '2030-12-31',
+  dateFormat: 'yyyy-MM-dd',
+  numberMin: 0,
+  numberMax: 1000,
+  numberDecimals: 0,
+};
+
+/** Which options each default generator has (for the options page). */
+export const GENERATOR_OPTION_KEYS: Partial<Record<DefaultGeneratorId, (keyof GenOptions)[]>> = {
+  password: ['passwordLength', 'passwordMemorable'],
+  phone: ['phoneFormat'],
+  words: ['wordCount'],
+  paragraph: ['sentencesPerParagraph'],
+  text: ['paragraphsPerText'],
+  dateTime: ['dateFrom', 'dateTo', 'dateFormat'],
+  number: ['numberMin', 'numberMax', 'numberDecimals'],
+};
+
+/** The user's changes to a default generator. */
+export interface DefaultGeneratorConfig {
+  options: Partial<GenOptions>;
+  /** '' = the language from Settings. */
+  locale: Locale | '';
+  /** Replace the built-in generator with `code`. */
+  useCode: boolean;
+  code: string;
+  /** Runs before the value is generated. */
+  before: string;
+  /** Runs after; gets `value` and may return a new one. */
+  after: string;
+}
+
+export interface CustomGenerator {
+  id: string;
+  /** A "/" nests it in the context menu ("Shop/Coupon"). */
+  name: string;
+  code: string;
+  locale: Locale | '';
+}
+
+export interface GeneratorsData {
+  defaults: Partial<Record<DefaultGeneratorId, DefaultGeneratorConfig>>;
+  /** In the user's order. */
+  custom: CustomGenerator[];
+}
+
+export const emptyGenerators = (): GeneratorsData => ({ defaults: {}, custom: [] });
+
+export const emptyDefaultConfig = (): DefaultGeneratorConfig => ({ options: {}, locale: '', useCode: false, code: '', before: '', after: '' });
+
+export const CUSTOM_PREFIX = 'custom:';
+export const isCustomId = (id: string): boolean => id.startsWith(CUSTOM_PREFIX);
+export const newCustomId = (): string => CUSTOM_PREFIX + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+// ---------------------------------------------------------------- registry
+
+let registry: CustomGenerator[] = [];
+
+/** Each bundle calls this with the stored custom generators before using the lookups below. */
+export function setCustomGenerators(list: CustomGenerator[] | undefined): void {
+  registry = list ?? [];
+}
+
+export const customGenerator = (id: string): CustomGenerator | undefined => registry.find((g) => g.id === id);
+
+/** Defaults first, then custom generators in the user's order. */
+export function generatorChoices(): { id: string; label: string }[] {
+  return [...DEFAULT_GENERATORS.map((g) => ({ id: g.id as string, label: g.label as string })), ...registry.map((g) => ({ id: g.id, label: g.name }))];
+}
+
 const INTERNAL_LABELS: Record<string, string> = { url: 'URL', color: 'Color' };
 
 export function generatorLabel(id: string): string {
-  return DEFAULT_GENERATORS.find((g) => g.id === id)?.label ?? INTERNAL_LABELS[id] ?? id;
+  return DEFAULT_GENERATORS.find((g) => g.id === id)?.label ?? customGenerator(id)?.name ?? INTERNAL_LABELS[id] ?? id;
+}
+
+const compact = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/**
+ * The generator a name refers to: a default's label or id, or a custom generator's full name or
+ * last "/" segment, compared case-insensitively ignoring punctuation ("first_name" -> First Name).
+ */
+export function findGeneratorByName(name: string): string | null {
+  const k = compact(name);
+  if (!k) return null;
+  const d = DEFAULT_GENERATORS.find((g) => compact(g.label) === k || compact(g.id) === k);
+  if (d) return d.id;
+  const c = registry.find((g) => compact(g.name) === k || compact(g.name.split('/').pop() ?? '') === k);
+  return c?.id ?? null;
+}
+
+/** An id, label or name of an existing generator, resolved to its id. */
+export function resolveGenerator(nameOrId: string): string | null {
+  if (isDefaultGeneratorId(nameOrId) || customGenerator(nameOrId) || nameOrId in INTERNAL_LABELS) return nameOrId;
+  return findGeneratorByName(nameOrId);
 }

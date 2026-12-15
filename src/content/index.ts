@@ -5,9 +5,9 @@
  * (faker, matcher, filler, Manage Field dialog) is injected into the frame on first use.
  */
 import { api } from '../shared/api';
-import { comboMatches, defaultData, loadData, matchesModifiers, migrate, saveData, STORAGE_KEY, type Shortcut, type StoredData } from '../shared/storage';
+import { comboMatches, defaultData, loadData, matchesModifiers, migrate, pageLoadApplies, saveData, STORAGE_KEY, type Shortcut, type StoredData } from '../shared/storage';
 import { applyUpdate, type Action, type RulesUpdate } from '../shared/rules';
-import { adoptedFrameDocument, deepActiveElement, formOf, isFillable, isOwnUi, resolveField } from '../engine/collect';
+import { adoptedFrameDocument, collectDeep, deepActiveElement, formOf, isFillable, isOwnUi, resolveField } from '../engine/collect';
 import type { CommandName, ContentState, FakefillEngine, FillContext, FillScope, MenuMessage } from '../shared/types';
 import { isElement } from '../engine/realm';
 
@@ -21,7 +21,10 @@ function init(): void {
   let contextAt = 0;
 
   loadData()
-    .then((d) => (data = d))
+    .then((d) => {
+      data = d;
+      startPageLoad();
+    })
     .catch(() => {});
   api.storage?.onChanged?.addListener((changes, area) => {
     if (area === 'local' && changes[STORAGE_KEY]) data = migrate(changes[STORAGE_KEY].newValue);
@@ -29,7 +32,7 @@ function init(): void {
 
   const fieldOf = (e: Event) => resolveField(e.composedPath()[0]);
   const fromOwnUi = (e: Event) => e.composedPath().some((n) => isElement(n) && isOwnUi(n));
-  const ctx = (): FillContext => ({ settings: data.settings, rules: data.fields, href: location.href });
+  const ctx = (): FillContext => ({ settings: data.settings, rules: data.fields, href: location.href, generators: data.generators });
 
   const focusedField = (): Element | null => {
     const el = deepActiveElement();
@@ -113,7 +116,64 @@ function init(): void {
 
   function adoptFrame(el: Element): void {
     const doc = adoptedFrameDocument(el);
-    if (doc) listen(doc);
+    if (!doc) return;
+    listen(doc);
+    if (monitoring) observe(doc);
+  }
+
+  // ---------------------------------------------------------------- fill on page load
+
+  const observed = new WeakSet<Document>();
+  const autoSeen = new WeakSet<Element>();
+  const pending = new Set<Element>();
+  let monitoring = false;
+  let flushTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Settings → "Fill on page load": fill this frame now, and fields added later when monitoring. */
+  function startPageLoad(): void {
+    if (parentOwnsThisFrame()) return; // the parent frame does it
+    const pl = data.settings.pageLoad;
+    if (!pageLoadApplies(pl, location.href)) return;
+    if (hasFields()) void run('page', null);
+    if (pl.monitor) {
+      monitoring = true;
+      observe(document);
+      document.querySelectorAll('iframe, frame').forEach((f) => {
+        const d = adoptedFrameDocument(f);
+        if (d) observe(d);
+      });
+    }
+  }
+
+  function observe(doc: Document): void {
+    if (observed.has(doc) || !doc.documentElement) return;
+    observed.add(doc);
+    new MutationObserver((records) => {
+      for (const r of records) r.addedNodes.forEach((n) => isElement(n) && pending.add(n));
+      if (!pending.size) return;
+      clearTimeout(flushTimer);
+      flushTimer = setTimeout(flushAdded, 300);
+    }).observe(doc.documentElement, { childList: true, subtree: true });
+  }
+
+  /** Fills fields inside the nodes added since the last call (each field once). */
+  function flushAdded(): void {
+    const fields: Element[] = [];
+    for (const root of pending) {
+      if (!root.isConnected || isOwnUi(root)) continue;
+      for (const el of isFillable(root) ? [root] : collectDeep(root)) {
+        if (autoSeen.has(el)) continue;
+        autoSeen.add(el);
+        fields.push(el);
+      }
+      // A frame added later: watch its document too.
+      for (const f of root.matches('iframe, frame') ? [root] : Array.from(root.querySelectorAll('iframe, frame'))) {
+        const d = adoptedFrameDocument(f);
+        if (d) observe(d);
+      }
+    }
+    pending.clear();
+    if (fields.length) void guarded(async () => (await engine()).fillFields(fields, ctx()).filled, 0);
   }
 
   listen(document);
@@ -161,6 +221,7 @@ function init(): void {
       e.manage(target, {
         rules: data.fields,
         href: location.href,
+        generators: data.generators,
         onSave: async (update) => {
           await saveUpdate(update);
           if (update.add?.rule.action.kind !== 'ignore') e.fill('single', target, ctx());
