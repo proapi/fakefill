@@ -4,29 +4,19 @@
     <meta charset="utf-8" />
     <title>Fakefill options</title>
     <link rel="stylesheet" href="popup.css" />
-    <style>
-      body { width: auto; max-width: 560px; margin: 32px auto; padding: 0 16px; }
-      label { display: flex; gap: 8px; align-items: center; margin: 12px 0; }
-      kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; }
-      #saved { color: var(--muted); }
-    </style>
+    <link rel="stylesheet" href="options.css" />
   </head>
   <body>
-    <h1>Fakefill</h1>
-    <p>
-      <kbd>⌘</kbd> + double-click a field to fill it. <kbd>⌘</kbd><kbd>⇧</kbd> + double-click to fill its form.
-      The toolbar button can fill the focused field, its form, or the whole page, and undo the last fill.
-    </p>
-    <label>
-      Data language
-      <select id="locale">
-        <option value="en">English</option>
-        <option value="pl">Polski</option>
-      </select>
-    </label>
-    <label><input type="checkbox" id="ignoreAutocompleteOff" /> Skip fields with <code>autocomplete="off"</code> in form and page fills</label>
-    <p id="saved" hidden>Saved.</p>
-    <p><small>Generators, field rules, shortcuts and backup arrive in later milestones.</small></p>
+    <header>
+      <img src="icons/32.png" alt="" width="20" height="20" />
+      <h1>Fakefill</h1>
+      <nav>
+        <button class="tab" data-tab="fields">Fields</button>
+        <button class="tab" data-tab="settings">Settings</button>
+      </nav>
+      <span id="saved" hidden>Saved</span>
+    </header>
+    <main id="content"></main>
     <script src="options.js"></script>
   </body>
 </html>

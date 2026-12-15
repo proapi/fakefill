@@ -8,7 +8,7 @@
 * { box-sizing: border-box; }
 body {
   margin: 0;
-  width: 240px;
+  width: 260px;
   font: 13px/1.4 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 }
 header {
@@ -31,7 +31,13 @@ button {
 }
 button:hover { filter: brightness(1.1); }
 button.secondary { background: transparent; color: inherit; border: 1px solid var(--border); }
-#message { margin: 0; color: var(--muted); }
+select, input { font: inherit; padding: 5px 6px; width: 100%; }
+#field { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--border); }
+#field[hidden] { display: none; }
+#field label { font-weight: 600; }
+.row { display: flex; gap: 6px; }
+.row[hidden] { display: none; }
+.note, #message { margin: 0; color: var(--muted); font-size: 12px; word-break: break-word; }
 footer { padding: 8px 12px; border-top: 1px solid var(--border); }
 footer a { color: var(--accent); text-decoration: none; }
 @media (prefers-color-scheme: dark) {

@@ -40,8 +40,8 @@ export function dispatchBlur(el: Element): void {
 export function setEditableText(el: HTMLElement, text: string): void {
   el.replaceChildren();
   text.split('\n').forEach((line, i) => {
-    if (i > 0) el.appendChild(document.createElement('br'));
-    if (line) el.appendChild(document.createTextNode(line));
+    if (i > 0) el.appendChild(el.ownerDocument.createElement('br'));
+    if (line) el.appendChild(el.ownerDocument.createTextNode(line));
   });
   el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertReplacementText', data: text }));
 }

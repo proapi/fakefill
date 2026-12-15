@@ -1,6 +1,7 @@
 /** Automatic recognition: picks a generator from a field's type, autocomplete token, label and attributes. */
 import { yearsAgo, type GenOptions, type GeneratorId } from './generators';
 import { inputType } from './collect';
+import { isElement, isInput } from './realm';
 
 export interface Match {
   generator: GeneratorId;
@@ -117,7 +118,7 @@ function labelledByText(el: Element): string {
   const root = el.getRootNode() as Document | ShadowRoot;
   return ids
     .split(/\s+/)
-    .map((id) => root.getElementById?.(id) ?? document.getElementById(id))
+    .map((id) => root.getElementById?.(id) ?? el.ownerDocument.getElementById(id))
     .filter((n): n is HTMLElement => !!n)
     .map(textOf)
     .join(' ');
@@ -130,12 +131,12 @@ function nearbyText(el: Element): string {
   let node: Node | null = el;
   for (let depth = 0; depth < 3 && node; depth++) {
     for (let s: Node | null = node.previousSibling; s; s = s.previousSibling) {
-      if (s instanceof Element && (s.matches(FIELD_SELECTOR) || s.querySelector(FIELD_SELECTOR))) return '';
+      if (isElement(s) && (s.matches(FIELD_SELECTOR) || s.querySelector(FIELD_SELECTOR))) return '';
       const t = (s.textContent ?? '').replace(/\s+/g, ' ').trim();
       if (t) return t.slice(-80);
     }
     node = node.parentNode;
-    if (!(node instanceof Element) || node.matches('form, body, fieldset')) break;
+    if (!(isElement(node)) || node.matches('form, body, fieldset')) break;
   }
   return '';
 }
@@ -172,7 +173,7 @@ const DATE_TYPES = new Set(['date', 'datetime-local', 'month', 'week', 'time']);
 
 /** The generator for a text-like field, or null when nothing recognises it (use fallback()). */
 export function classify(el: Element): Match | null {
-  const type = el instanceof HTMLInputElement ? inputType(el) : '';
+  const type = isInput(el) ? inputType(el) : '';
   if (DATE_TYPES.has(type)) {
     const ac = autocompleteMatch(el);
     const kw = ac?.generator === 'dateTime' ? ac : keywordMatch(el);
@@ -193,6 +194,6 @@ export function classify(el: Element): Match | null {
 
 /** Last resort, by element type. */
 export function fallback(el: Element): Match {
-  if (el instanceof HTMLInputElement) return { generator: 'words', reason: 'fallback' };
+  if (isInput(el)) return { generator: 'words', reason: 'fallback' };
   return { generator: 'paragraph', reason: 'fallback' };
 }

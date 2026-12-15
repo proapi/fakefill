@@ -1,0 +1,27 @@
+body { width: auto; max-width: 900px; margin: 0 auto; padding: 0 20px 40px; }
+header { gap: 10px; padding: 16px 0; }
+header h1 { margin: 0; font-size: 18px; }
+nav { display: flex; gap: 4px; margin-left: 16px; }
+.tab { background: transparent; color: inherit; border: 1px solid transparent; }
+.tab.active { border-color: var(--border); background: rgba(127, 127, 127, 0.12); }
+#saved { margin-left: auto; color: var(--muted); }
+main { display: block; padding: 0; }
+h2 { font-size: 14px; margin: 24px 0 8px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: 12px; }
+td.mono { font-family: ui-monospace, Menlo, monospace; font-size: 12px; word-break: break-all; }
+td.actions { white-space: nowrap; text-align: right; width: 1%; }
+td.actions button { padding: 4px 8px; margin-left: 4px; }
+td input, td select { width: 100%; margin-bottom: 4px; }
+td input[type='checkbox'] { width: auto; }
+.empty, .note { color: var(--muted); }
+.setting { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+.setting > span:first-child { min-width: 180px; }
+.setting select { width: auto; }
+.setting input[type='checkbox'], .mods input { width: auto; }
+.mods { display: flex; gap: 10px; align-items: center; }
+.error { color: #dc2626; }
+.action-editor { display: flex; flex-direction: column; gap: 4px; }
+.recorder { min-width: 120px; }
+.danger { background: #dc2626; color: #fff; }

@@ -4,7 +4,10 @@ A Safari Web Extension for local use that fills inputs and forms with fake data.
 
 - **⌘ + double-click** a field: fill that field
 - **⌘ + ⇧ + double-click** a field: fill its form
-- **Toolbar button**: fill the focused input, its form or the whole page; undo the last fill
+- **Toolbar button**: fill the focused input, its form or the whole page; undo the last fill; pick the generator for the focused field. What the button does is configurable.
+- **Right-click a field → Fakefill**: pick a generator (it's remembered for that field), fill the form, page or selected fields, open "Manage field…", undo
+- **Keyboard**: ⌃⇧1 to fill the field, ⌃⇧2 the form, ⌃⇧3 the page, ⌃⇧4 to manage the field (if Safari honours extension commands), plus 10 configurable shortcuts in Options → Settings
+- **Rules** (Options → Fields): named rules match a field's name/id on any site. Unnamed rules match page URL (or RegEx) + CSS/XPath selector; in CSS, `a >> b` steps into a shadow root.
 
 ## Develop
 

@@ -100,22 +100,22 @@ The custom-JS spike is the riskiest one. Run it whenever convenient, but it must
   - (c) a JS interpreter running inside the extension, e.g. `sval`, or QuickJS compiled to WASM (MV3 allows `wasm-unsafe-eval`). Works whatever the page CSP is; the `fakeData` API is bridged into the interpreter.
   - (d) MV2 with a background page and `unsafe-eval` CSP. Safari still supports MV2, which is fine for local use.
   - Write down which one works in Safari.
-- [ ] **[M2] Spike: `commands`.** Manifest `commands` are static, so they can only cover the 4 fixed commands (fill active field / form / page, manage active field). Check whether Safari honours `commands` and `suggested_key`; Safari has no shortcut editor page like chrome://extensions/shortcuts. The 10 configurable custom shortcut slots always use a `keydown` listener in the content script, configured in the options page. If `commands` don't work, the 4 fixed commands move to that listener too.
-- [ ] **[M2] Spike: context menu.** Check that `contexts: ["editable"]`, nested submenus, rebuilding the menu after generators change, and finding the right-clicked element (track it from `contextmenu` in the content script) all work in Safari.
+- [x] **[M2] Spike: `commands`.** (Implemented: ⌃⇧1–4 in the manifest + 10 `keydown` slots. ⌃⇧1–4 verified in Safari.) Manifest `commands` are static, so they can only cover the 4 fixed commands (fill active field / form / page, manage active field). Check whether Safari honours `commands` and `suggested_key`; Safari has no shortcut editor page like chrome://extensions/shortcuts. The 10 configurable custom shortcut slots always use a `keydown` listener in the content script, configured in the options page. If `commands` don't work, the 4 fixed commands move to that listener too.
+- [x] **[M2] Spike: context menu.** (Implemented with a static menu: "Fill entire form" and "Fill entire page" are both always shown. Clicks without a `frameId` go to every frame, and the frame right-clicked in the last 15 s acts. Safari shows the menu: on the page background once, on text fields twice with identical submenus. WebKit adds it once, so Safari seems to add the second copy itself; we can't remove it from the extension side. No menu inside `srcdoc` iframes: Safari only adds extension items in frames whose URL the extension has host permission for, and `about:srcdoc` matches none. In `srcdoc`/`about:blank` frames the content script does run, but `scripting.executeScript` refuses to inject the engine there (same permission check), so nothing worked. The parent frame's content script now handles same-origin `about:` frames: it listens to their events, form/page/focus lookups descend into them, and the frame's own content script stands down. Checked in a WKWebExtension harness (Safari's extension engine), not only Playwright. Item clicks and autolearn verified in Safari, in the top frame and in same-origin iframes.) Check that `contexts: ["editable"]`, nested submenus, rebuilding the menu after generators change, and finding the right-clicked element (track it from `contextmenu` in the content script) all work in Safari.
 - [x] **[M1] Spike: double-click.** Works in Safari (`src/content/index.ts`). Cmd+double-click on an input. Confirm that `preventDefault` stops word selection and that the Cmd+click link behaviour does not interfere.
 - [ ] Permanent install (later): install the full **Xcode** (only Command Line Tools are installed now). Then run `xcrun safari-web-extension-converter dist/ --app-name "<Name>" --macos-only`, sign with your Personal Team, run it once and enable it in Safari → Extensions. Add an npm script that rebuilds and reruns.
 
 ## 2. Core engine (`src/engine` + `src/shared`)
 - [x] **[M1]** Storage schema with a version number and migrations from day one: `generators[]`, `fields{named, unnamed, option}`, `settings`. Use `browser.storage.local`.
 - [x] **[M1]** The 20 default generators on top of faker, each with its options (locale, length, format, ranges…). The options UI comes in M3; M1 uses the defaults.
-- [ ] Generator registry: defaults **[M1]** ✅, Static Text and Ignore Field **[M2]**, custom-code overrides and custom generators with order and `/` nesting **[M3]**.
+- [ ] Generator registry: defaults **[M1]** ✅, Static Text and Ignore Field **[M2]** ✅, custom-code overrides and custom generators with order and `/` nesting **[M3]**.
 - [x] **[M1]** Fill session:
   - id, type (single | form | page | multiple-fields | preview)
   - **one consistent identity per session**: generate first and last name first, then derive Full Name, Email and Username (optionally the company domain) from them, so a filled form looks like one person
   - a cache of the last generated value per generator, so password and confirm-password match
 - [ ] Field matcher, in priority order:
-  1. Unnamed rules (URL or RegEx + CSS or XPath, by priority) **[M2]**
-  2. Named rules (id/name equals the rule name, including generator names) **[M2]**
+  1. Unnamed rules (URL or RegEx + CSS or XPath, by priority) **[M2]** ✅
+  2. Named rules (id/name equals the rule name, including generator names) **[M2]** ✅
   3. Heuristics **[M1]** ✅
   4. Fallback by type: text → Words, textarea → Paragraph, email, tel, number, date, url, password… **[M1]** ✅
 
@@ -127,7 +127,7 @@ The custom-JS spike is the riskiest one. Run it whenever convenient, but it must
   - respect `maxlength`, `min`/`max`/`step`, `pattern` (best effort), `readonly`/`disabled`
   - support `contenteditable`
 - [x] **[M1]** Option fields: select (a random non-placeholder option), radio group (pick one), checkbox (random, or a rule).
-- [ ] **[M2]** Unique CSS selector generator and an XPath evaluator.
+- [x] **[M2]** Unique CSS selector generator and an XPath evaluator. CSS selectors use ` >> ` to step into shadow roots.
 - [x] **[M1]** Undo stack: snapshot the values before each fill session and restore them for one field or the whole form.
 - [ ] **[M3]** `fakeData` API exposed to custom code, using the mechanism chosen in the step 1 spike.
 
@@ -138,34 +138,34 @@ The custom-JS spike is the riskiest one. Run it whenever convenient, but it must
   - single **[M1]** ✅
   - form **[M1]** ✅: use `el.form`, so inputs linked with `form="id"` outside the `<form>` element count too; the input alone if `el.form` is null
   - page **[M1]** ✅: all visible, enabled, non-ignored fields; decide visibility with `el.checkVisibility()`
-  - selected fields **[M2]**: inputs inside the current selection range
+  - selected fields **[M2]** ✅: inputs inside the current selection range
 - [x] **[M1]** Shadow DOM: traverse open shadow roots (web components) when collecting fields for form and page fills, and when resolving the focused element (`document.activeElement` → `shadowRoot.activeElement`).
 - [ ] **[M3]** Fill on page load, with a `MutationObserver` for fields added later, limited by the URL blacklist/whitelist (+RegEx). On matching URLs the engine is injected at load.
-- [ ] **[M2]** Optional: in-page "Manage Field" dialog (a shadow-DOM overlay) to choose the generator, static text, ignore, CSS/XPath selector editing with Validate, and save as unnamed field.
+- [x] **[M2]** In-page "Manage Field" dialog (a shadow-DOM overlay) to choose the generator, static text, ignore, CSS/XPath selector editing with Validate, and save as unnamed field.
 - [x] **[M1]** Iframes: `all_frames`, route messages and engine injection to the right frame.
 
 ## 4. Background
-- [ ] **[M2]** Build the context menu from storage and rebuild it when it changes. Include generator items (nested), fill form or page, fill selected fields, Manage Field, Undo fill, Undo form.
-- [ ] **[M2]** Clicking a generator in the menu fills the field **and** saves a named rule (or an unnamed rule if the element has no id or name). This is autolearn.
-- [ ] **[M2]** Icon action, per the setting: popup, options, fill input, fill form, or fill page. Switch between `action.setPopup` and `action.onClicked`. (M1 always shows the popup.)
-- [ ] **[M2]** Keyboard commands: the 4 fixed commands (fill active field, fill active form, fill page, manage active field) through manifest `commands` if the spike passes, otherwise through the content-script `keydown` listener. The 10 custom shortcut slots (options page, manage field, fill field/form/page, fill with a specific generator) always go through the `keydown` listener.
+- [x] **[M2]** Build the context menu from storage and rebuild it when it changes. Include generator items (nested), fill form or page, fill selected fields, Manage Field, Undo fill, Undo form.
+- [x] **[M2]** Clicking a generator in the menu fills the field **and** saves a named rule (or an unnamed rule if the element has no id or name). This is autolearn.
+- [x] **[M2]** Icon action, per the setting: popup, options, fill input, fill form, or fill page. Switch between `action.setPopup` and `action.onClicked`. (M1 always shows the popup.)
+- [x] **[M2]** Keyboard commands: the 4 fixed commands (fill active field, fill active form, fill page, manage active field) through manifest `commands` if the spike passes, otherwise through the content-script `keydown` listener. The 10 custom shortcut slots (options page, manage field, fill field/form/page, fill with a specific generator) always go through the `keydown` listener.
 
 ## 5. Popup
 - [x] **[M1]** Buttons "Fill input" / "Fill form" / "Fill entire page", shown according to focus state.
-- [ ] **[M2]** Generator picker for the focused field, which saves the rule.
+- [x] **[M2]** Generator picker for the focused field, which saves the rule.
 - [x] **[M1]** Link to the options page (minimal options page: data language, skip `autocomplete=off`).
 
 ## 6. Options page
 - [ ] **[M3] Generators**: list the defaults (with option controls and a "Custom Code" override) and the custom ones (add, edit, delete, drag to reorder, `/` nesting). Include a code editor (CodeMirror, or a plain textarea at first) and a "Test" button that shows a preview value.
-- [ ] **[M2] Fields**: tables of named, unnamed and option rules. Edit the generator, selector, URL/RegEx and priority; delete rules. Rules are created only from the page side, as in the original.
+- [x] **[M2] Fields**: tables of named, unnamed and option rules. Edit the generator, selector, URL/RegEx and priority; delete rules. Rules are created only from the page side, as in the original.
 - [ ] **Settings**:
-  - icon action **[M2]**
-  - main shortcuts (double-click combos) **[M2]**
-  - custom shortcut slots **[M2]**
-  - context menu on/off **[M2]**
+  - icon action **[M2]** ✅
+  - main shortcuts (double-click combos) **[M2]** ✅
+  - custom shortcut slots **[M2]** ✅
+  - context menu on/off **[M2]** ✅
   - fill on page load + monitor DOM + URL list **[M3]**
-  - developer: ignore `autocomplete=off` **[M2]**
-  - default locale **[M2]**
+  - developer: ignore `autocomplete=off` **[M2]** ✅
+  - default locale **[M2]** ✅
 - [ ] **[M3] Backup & Restore**: JSON export with checkboxes for sections, and import with overwrite or merge per section.
 
 ## 7. Testing

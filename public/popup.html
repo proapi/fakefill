@@ -12,6 +12,16 @@
       <button id="fill-form" hidden>Fill form</button>
       <button id="fill-page" hidden>Fill entire page</button>
       <button id="undo" class="secondary" hidden>Undo last fill</button>
+      <section id="field" hidden>
+        <label for="picker">This field</label>
+        <select id="picker" hidden></select>
+        <div id="static-row" class="row" hidden>
+          <input id="static-text" placeholder="Static text" />
+          <button id="static-save">Save</button>
+        </div>
+        <p id="field-rule" class="note"></p>
+        <button id="manage" class="secondary" hidden>Manage field…</button>
+      </section>
       <p id="message" hidden></p>
     </main>
     <footer><a href="#" id="options">Options</a></footer>

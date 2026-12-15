@@ -16,6 +16,16 @@ describe('storage', () => {
     expect(d.fields).toEqual({ named: {}, unnamed: [], option: [] });
   });
 
+  it('migrates v1 data and keeps rules', () => {
+    const d = migrate({ version: 1, fields: { named: { a: { name: 'a', action: { kind: 'ignore' } } } }, settings: { locale: 'pl' } });
+    expect(d.version).toBe(2);
+    expect(d.fields.named.a).toBeDefined();
+    expect(d.fields.unnamed).toEqual([]);
+    expect(d.settings.shortcuts).toHaveLength(10);
+    expect(d.settings.iconAction).toBe('popup');
+    expect(d.settings.contextMenu).toBe(true);
+  });
+
   it('writes migrated data back once', async () => {
     const store: Record<string, unknown> = {};
     let writes = 0;

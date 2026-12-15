@@ -1,12 +1,26 @@
-import { formatDate, isoWeek, parseDate, randomDate, type GeneratorId } from './generators';
+import { formatDate, isGeneratorId, isoWeek, parseDate, randomDate, type GeneratorId } from './generators';
 import { classify, fallback, type Match } from './heuristics';
-import { deepActiveElement, inputType, isContentEditableHost, isUsable } from './collect';
+import { deepActiveElement, inputType, isContentEditableHost, isUsable, radioGroup } from './collect';
 import { dispatchBlur, dispatchFocus, dispatchInputAndChange, setEditableText, setNativeValue } from './dom';
+import { findRule, isOptionField, type RuleMatch } from './rules';
 import { snapshot } from './undo';
 import type { FillSession } from './session';
+import type { Action, FieldRules, OptionAction, TextAction } from '../shared/rules';
+import type { FillScope } from '../shared/types';
+import { isHTMLElement, isInput, isOptGroup, isSelect, isTextArea } from './realm';
 
 const DATE_TYPES = new Set(['date', 'datetime-local', 'month', 'week', 'time']);
+/** Input types whose value format is fixed: implicit generator-name rules don't override them. */
+const TYPED = new Set(['email', 'tel', 'url', 'password', 'number', 'range', 'color', ...DATE_TYPES]);
 const DAY = 86400000;
+
+export interface FillCtx {
+  scope: FillScope;
+  rules?: FieldRules;
+  href: string;
+  /** Use this action for every field instead of looking up rules (context menu / popup choice). */
+  forced?: Action;
+}
 
 function decimalsOf(n: number): number {
   const s = String(n);
@@ -70,7 +84,7 @@ function compilePattern(pattern: string): RegExp | null {
 
 /** Best effort: when the value doesn't match pattern="", generate one from the pattern. */
 function applyPattern(el: Element, v: string, session: FillSession): string {
-  if (!(el instanceof HTMLInputElement) || !el.pattern) return v;
+  if (!(isInput(el)) || !el.pattern) return v;
   const re = compilePattern(el.pattern);
   if (!re || re.test(v)) return v;
   for (let i = 0; i < 5; i++) {
@@ -84,8 +98,15 @@ function applyPattern(el: Element, v: string, session: FillSession): string {
   return v;
 }
 
+function truncate(el: Element, v: string): string {
+  if ((isInput(el) || isTextArea(el)) && el.maxLength > 0 && v.length > el.maxLength) {
+    return v.slice(0, el.maxLength);
+  }
+  return v;
+}
+
 function applyLength(el: Element, v: string, session: FillSession, gen: GeneratorId): string {
-  if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) return v;
+  if (!(isInput(el) || isTextArea(el))) return v;
   const { minLength, maxLength } = el;
   if (minLength > 0 && v.length < minLength) {
     if (gen === 'password') v += session.f.string.alphanumeric(minLength - v.length);
@@ -98,21 +119,26 @@ function applyLength(el: Element, v: string, session: FillSession, gen: Generato
   return v;
 }
 
-/** The value a text-like field (input, textarea, contenteditable) gets. */
-export function textValue(el: Element, session: FillSession): string {
-  const match = classify(el);
-  if (el instanceof HTMLInputElement) {
-    if (el.type === 'number' || el.type === 'range') return numberValue(el, match, session);
-    const type = inputType(el);
-    if (DATE_TYPES.has(type)) return dateValue(el, type, match, session);
+/** The value a text-like field (input, textarea, contenteditable) gets, honouring its rule. */
+export function textValue(el: Element, session: FillSession, rule: RuleMatch | null = null): string {
+  const action = rule && rule.action.kind !== 'ignore' ? (rule.action as TextAction) : null;
+  if (action?.kind === 'static') return truncate(el, action.text);
+  const type = isInput(el) ? inputType(el) : '';
+  let gen: GeneratorId | null = null;
+  if (action?.kind === 'generator' && isGeneratorId(action.generator) && !(rule!.type === 'generator-name' && TYPED.has(type))) {
+    gen = action.generator;
   }
-  const m = match ?? fallback(el);
-  const singleLine = el instanceof HTMLInputElement;
-  let gen = m.generator;
-  if (singleLine && (gen === 'paragraph' || gen === 'text')) gen = 'sentence';
-  let v = session.value(gen, m.options);
+  if (isInput(el)) {
+    if (type === 'number' || type === 'range') return numberValue(el, gen ? null : classify(el), session);
+    if (DATE_TYPES.has(type)) return dateValue(el, type, gen ? null : classify(el), session);
+  }
+  const m: Match = gen ? { generator: gen, reason: 'rule' } : classify(el) ?? fallback(el);
+  const singleLine = isInput(el);
+  let g = m.generator;
+  if (singleLine && (g === 'paragraph' || g === 'text')) g = 'sentence';
+  let v = session.value(g, m.options);
   if (singleLine) v = v.replace(/\s*\n+\s*/g, ' ');
-  v = applyLength(el, v, session, gen);
+  v = applyLength(el, v, session, g);
   v = applyPattern(el, v, session);
   return v;
 }
@@ -122,10 +148,16 @@ function isPlaceholderOption(o: HTMLOptionElement, index: number): boolean {
   return index === 0 && /^(-+|select|choose|please|pick|wybierz)/i.test(o.text.trim());
 }
 
-function fillSelect(el: HTMLSelectElement, session: FillSession): boolean {
+function fillSelect(el: HTMLSelectElement, session: FillSession, action: OptionAction | null): boolean {
   const f = session.f;
+  const wanted = action?.kind === 'value' ? Array.from(el.options).find((o) => o.value === action.value) : undefined;
+  if (wanted) {
+    for (const o of Array.from(el.options)) o.selected = o === wanted;
+    dispatchInputAndChange(el);
+    return true;
+  }
   const options = Array.from(el.options).filter(
-    (o, i) => !o.disabled && !(o.parentElement instanceof HTMLOptGroupElement && o.parentElement.disabled) && !isPlaceholderOption(o, i),
+    (o, i) => !o.disabled && !(isOptGroup(o.parentElement) && o.parentElement.disabled) && !isPlaceholderOption(o, i),
   );
   if (!options.length) return false;
   if (el.multiple) {
@@ -139,57 +171,70 @@ function fillSelect(el: HTMLSelectElement, session: FillSession): boolean {
   return true;
 }
 
-export function radioGroup(el: HTMLInputElement): HTMLInputElement[] {
-  if (!el.name) return [el];
-  const root = el.getRootNode() as Document | ShadowRoot;
-  return Array.from(root.querySelectorAll<HTMLInputElement>('input[type="radio"]')).filter(
-    (r) => r.name === el.name && r.form === el.form,
-  );
-}
-
 function fillText(el: Element, value: string): void {
   const active = deepActiveElement(el.ownerDocument) === el;
   if (!active) dispatchFocus(el);
-  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+  if (isInput(el) || isTextArea(el)) {
     setNativeValue(el, value);
     dispatchInputAndChange(el, value);
-  } else if (el instanceof HTMLElement) {
+  } else if (isHTMLElement(el)) {
     setEditableText(el, value);
   }
   if (!active) dispatchBlur(el);
 }
 
+function ruleFor(el: Element, ctx: FillCtx): RuleMatch | null {
+  if (ctx.forced) {
+    const a = ctx.forced;
+    if (isOptionField(el)) {
+      const isOption = a.kind === 'random' || a.kind === 'value' || a.kind === 'checked' || a.kind === 'ignore';
+      return isOption ? { type: 'option', rule: undefined as never, action: a as OptionAction } : null;
+    }
+    const isText = a.kind === 'generator' || a.kind === 'static' || a.kind === 'ignore';
+    return isText ? { type: 'unnamed', rule: undefined as never, action: a as TextAction } : null;
+  }
+  return ctx.rules ? findRule(el, ctx.rules, ctx.href) : null;
+}
+
 /** Fills the given fields; records undo snapshots in session.entries. Returns how many fields changed. */
-export function fillElements(els: Element[], session: FillSession): number {
+export function fillElements(els: Element[], session: FillSession, ctx: FillCtx): number {
   const seen = new Set<Element>();
+  // "Ignore field" applies to form, page and selection fills; an explicit single fill still fills.
+  const honourIgnore = ctx.scope !== 'single' || !!ctx.forced;
   let filled = 0;
   for (const el of els) {
     if (seen.has(el)) continue;
     seen.add(el);
-    if (el instanceof HTMLInputElement && el.type === 'radio') {
+    const rule = ruleFor(el, ctx);
+    const ignored = rule?.action.kind === 'ignore' && honourIgnore;
+    if (isInput(el) && el.type === 'radio') {
       const group = radioGroup(el).filter(isUsable);
+      group.forEach((r) => seen.add(r));
+      if (ignored || !group.length) continue;
       for (const r of group) {
-        seen.add(r);
         const s = snapshot(r);
         if (s) session.entries.push(s);
       }
-      if (!group.length) continue;
+      const action = rule?.action as OptionAction | undefined;
+      const wanted = action?.kind === 'value' ? group.find((r) => r.value === action.value) : undefined;
       const fresh = group.filter((r) => !r.checked);
-      const pick = session.f.helpers.arrayElement(fresh.length ? fresh : group);
+      const pick = wanted ?? session.f.helpers.arrayElement(fresh.length ? fresh : group);
       if (!pick.checked) pick.click();
       filled++;
       continue;
     }
+    if (ignored) continue;
     const snap = snapshot(el);
     if (snap) session.entries.push(snap);
-    if (el instanceof HTMLInputElement && el.type === 'checkbox') {
-      const want = el.required || session.f.datatype.boolean();
+    if (isInput(el) && el.type === 'checkbox') {
+      const action = rule?.action as OptionAction | undefined;
+      const want = action?.kind === 'checked' ? action.checked : el.required || session.f.datatype.boolean();
       if (el.checked !== want) el.click();
       filled++;
-    } else if (el instanceof HTMLSelectElement) {
-      if (fillSelect(el, session)) filled++;
-    } else if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || isContentEditableHost(el)) {
-      fillText(el, textValue(el, session));
+    } else if (isSelect(el)) {
+      if (fillSelect(el, session, (rule?.action as OptionAction | undefined) ?? null)) filled++;
+    } else if (isInput(el) || isTextArea(el) || isContentEditableHost(el)) {
+      fillText(el, textValue(el, session, rule));
       filled++;
     }
   }

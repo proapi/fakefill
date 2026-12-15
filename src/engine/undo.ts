@@ -1,4 +1,5 @@
 import { dispatchInputAndChange, setNativeChecked, setNativeValue } from './dom';
+import { isHTMLElement, isInput, isSelect, isTextArea } from './realm';
 
 export type UndoEntry =
   | { kind: 'value'; el: HTMLInputElement | HTMLTextAreaElement; value: string }
@@ -7,13 +8,13 @@ export type UndoEntry =
   | { kind: 'editable'; el: HTMLElement; html: string };
 
 export function snapshot(el: Element): UndoEntry | null {
-  if (el instanceof HTMLInputElement) {
+  if (isInput(el)) {
     if (el.type === 'checkbox' || el.type === 'radio') return { kind: 'checked', el, checked: el.checked };
     return { kind: 'value', el, value: el.value };
   }
-  if (el instanceof HTMLTextAreaElement) return { kind: 'value', el, value: el.value };
-  if (el instanceof HTMLSelectElement) return { kind: 'select', el, selected: Array.from(el.options, (o) => o.selected) };
-  if (el instanceof HTMLElement) return { kind: 'editable', el, html: el.innerHTML };
+  if (isTextArea(el)) return { kind: 'value', el, value: el.value };
+  if (isSelect(el)) return { kind: 'select', el, selected: Array.from(el.options, (o) => o.selected) };
+  if (isHTMLElement(el)) return { kind: 'editable', el, html: el.innerHTML };
   return null;
 }
 

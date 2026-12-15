@@ -5,14 +5,20 @@ import { fakerFor } from '../../src/engine/generators';
 import { FillSession } from '../../src/engine/session';
 import { UndoStack } from '../../src/engine/undo';
 import type { FillScope } from '../../src/shared/types';
+import type { FieldRules } from '../../src/shared/rules';
 
 const $ = <T extends Element = HTMLInputElement>(sel: string) => document.querySelector(sel) as unknown as T;
 
-function fill(scope: FillScope, target: Element | null, opts = { ignoreAutocompleteOff: false }) {
-  const session = new FillSession(scope, fakerFor('en'));
-  const filled = fillElements(fieldsForScope(scope, target, opts), session);
+function fill(scope: FillScope, target: Element | null, opts = { ignoreAutocompleteOff: false }, rules?: FieldRules) {
+  const session = new FillSession(scope === 'selection' ? 'multiple-fields' : scope, fakerFor('en'));
+  const filled = fillElements(fieldsForScope(scope, target, opts), session, { scope, rules, href: location.href });
   return { filled, session };
 }
+
+const rules = (r: Partial<FieldRules>): FieldRules => ({ named: {}, unnamed: [], option: [], ...r });
+const loc = (selector: string, priority = 0) => ({
+  id: Math.random().toString(36).slice(2), url: location.origin + location.pathname, urlRegex: false, selector, selectorType: 'css' as const, priority,
+});
 
 beforeEach(() => {
   document.body.innerHTML = `
@@ -122,6 +128,67 @@ describe('fill', () => {
     document.body.innerHTML = '<div contenteditable="true" id="ed" aria-label="Notes"></div>';
     fill('page', null);
     expect($<HTMLElement>('#ed').textContent).not.toBe('');
+  });
+});
+
+describe('fill with rules', () => {
+  it('applies a named static-text rule, truncated to maxlength', () => {
+    fill('form', $('#email'), undefined, rules({
+      named: { short: { name: 'short', action: { kind: 'static', text: 'ACME Corp' } }, city: { name: 'city', action: { kind: 'static', text: 'Gdańsk' } } },
+    }));
+    expect($('#short').value).toBe('ACME');
+    expect($('#outside').value).toBe('Gdańsk');
+  });
+
+  it('skips ignored fields in form fills but fills them on an explicit single fill', () => {
+    const r = rules({ named: { email: { name: 'email', action: { kind: 'ignore' } } } });
+    fill('form', $('#p1'), undefined, r);
+    expect($('#email').value).toBe('');
+    expect($('#p1').value).not.toBe('');
+    fill('single', $('#email'), undefined, r);
+    expect($('#email').value).not.toBe('');
+  });
+
+  it('applies option rules to selects, checkboxes and radio groups', () => {
+    fill('form', $('#email'), undefined, rules({
+      option: [
+        { ...loc('#sel'), action: { kind: 'value', value: 'b' } },
+        { ...loc('#terms'), action: { kind: 'checked', checked: false } },
+        { ...loc('input[name=plan][value="2"]'), action: { kind: 'value', value: '2' } },
+      ],
+    }));
+    expect($<HTMLSelectElement>('#sel').value).toBe('b');
+    expect($('#terms').checked).toBe(false);
+    expect($('input[name=plan][value="2"]').checked).toBe(true);
+  });
+
+  it('lets unnamed rules win over named rules, and higher priority win', () => {
+    fill('form', $('#email'), undefined, rules({
+      named: { city: { name: 'city', action: { kind: 'static', text: 'named' } } },
+      unnamed: [
+        { ...loc('#outside', 1), action: { kind: 'static', text: 'high' } },
+        { ...loc('#outside', 0), action: { kind: 'static', text: 'low' } },
+      ],
+    }));
+    expect($('#outside').value).toBe('high');
+  });
+
+  it('does not let an implicit generator-name rule override the input type', () => {
+    document.body.innerHTML = '<form><input type="email" name="username" id="u"><input name="email" id="e"></form>';
+    fill('form', $('#u'));
+    expect($('#u').value).toMatch(/@/);
+    expect($('#e').value).toMatch(/@/);
+  });
+
+  it('fills only the fields inside the text selection', () => {
+    document.body.innerHTML = '<p id="a">A <input id="x" name="city"> <input id="y" name="company"></p><p>B <input id="z" name="zip"></p>';
+    const range = document.createRange();
+    range.setStartBefore($('#x'));
+    range.setEndAfter($('#y'));
+    document.getSelection()!.removeAllRanges();
+    document.getSelection()!.addRange(range);
+    expect(fill('selection', null).filled).toBe(2);
+    expect($('#z').value).toBe('');
   });
 });
 

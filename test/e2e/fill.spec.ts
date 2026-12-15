@@ -17,7 +17,7 @@ function fill(page: Page, scope: 'single' | 'form' | 'page', target?: string, se
         const [host, inner] = (target as string).split(' >> ');
         el = inner ? document.querySelector(host)!.shadowRoot!.querySelector(inner) : document.querySelector(host);
       }
-      return (window as any).__fakefill.fill(scope, el, settings).filled as number;
+      return (window as any).__fakefill.fill(scope, el, { settings }).filled as number;
     },
     [scope, target ?? null, settings] as const,
   );
@@ -177,4 +177,91 @@ test('undo restores the previous values', async ({ page }) => {
   expect(await val(page, '#country')).toBe('');
   expect(await page.locator('input[name=plan][value=free]').isChecked()).toBe(true);
   expect(await page.locator('#terms').isChecked()).toBe(false);
+});
+
+// ---------------------------------------------------------------- srcdoc / about:blank frames
+
+const CONTENT = fileURLToPath(new URL('../../dist/content.js', import.meta.url));
+
+/** Engine plus content script in the page, with a stand-in for the extension API. */
+async function openWithContent(page: Page, name: string) {
+  await page.goto('/' + name + '.html');
+  await page.evaluate(() => {
+    const ev = { addListener() {} };
+    (window as any).chrome = {
+      storage: { local: { get: async () => ({}), set: async () => {} }, onChanged: ev },
+      runtime: { sendMessage: async () => ({ ok: true }) },
+    };
+  });
+  await page.addScriptTag({ path: ENGINE });
+  await page.addScriptTag({ path: CONTENT });
+}
+
+test('page fill reaches fields in a srcdoc iframe', async ({ page }) => {
+  await open(page, 'iframe');
+  const srcdoc = page.frameLocator('iframe[srcdoc]');
+  await expect(srcdoc.locator('input[type=email]')).toBeVisible();
+  await fill(page, 'page');
+  expect(await page.locator('input[name=full_name]').inputValue()).not.toBe('');
+  expect(await srcdoc.locator('input[type=email]').inputValue()).toMatch(/@example\.(com|org|net)$/);
+  expect(await srcdoc.locator('input[type=tel]').inputValue()).not.toBe('');
+});
+
+test('single fill of a field inside a srcdoc iframe', async ({ page }) => {
+  await open(page, 'iframe');
+  const filled = await page.evaluate(() => {
+    const doc = document.querySelector<HTMLIFrameElement>('iframe[srcdoc]')!.contentDocument!;
+    return (window as any).__fakefill.fill('single', doc.querySelector('input[type=tel]'), {}).filled as number;
+  });
+  expect(filled).toBe(1);
+  expect(await page.frameLocator('iframe[srcdoc]').locator('input[type=tel]').inputValue()).not.toBe('');
+});
+
+test('Cmd+double-click works inside a srcdoc iframe', async ({ page }) => {
+  await openWithContent(page, 'iframe');
+  const email = page.frameLocator('iframe[srcdoc]').locator('input[type=email]');
+  await email.dblclick({ modifiers: ['Meta'] });
+  await expect(email).toHaveValue(/@example\.(com|org|net)$/);
+  // The http iframe and the top page are untouched by a single-field fill.
+  expect(await page.locator('input[name=full_name]').inputValue()).toBe('');
+});
+
+test('a srcdoc iframe added later is handled too', async ({ page }) => {
+  await openWithContent(page, 'iframe');
+  await page.evaluate(() => {
+    const f = document.createElement('iframe');
+    f.id = 'late';
+    f.srcdoc = '<label>City <input name="city"></label>';
+    document.body.append(f);
+  });
+  const city = page.frameLocator('#late').locator('input[name=city]');
+  await expect(city).toBeVisible();
+  await city.dblclick({ modifiers: ['Meta'] });
+  await expect(city).not.toHaveValue('');
+});
+
+test('commands and popup state see a focused field inside a srcdoc iframe', async ({ page }) => {
+  await openWithContent(page, 'iframe');
+  const tel = page.frameLocator('iframe[srcdoc]').locator('input[type=tel]');
+  await tel.focus();
+  const state = await page.evaluate(() => (window as any).__fakefillContent.state());
+  expect(state.hasFocus).toBe(true);
+  await page.evaluate(() => (window as any).__fakefillContent.command('fill-field'));
+  await expect(tel).not.toHaveValue('');
+  expect(await page.locator('input[name=full_name]').inputValue()).toBe('');
+});
+
+test('a srcdoc iframe with its own content script leaves the work to the parent', async ({ page }) => {
+  await openWithContent(page, 'iframe');
+  const frame = page.frames().find((f) => f.url() === 'about:srcdoc')!;
+  await frame.evaluate(() => {
+    (window as any).chrome = (window.parent as any).chrome;
+  });
+  await frame.addScriptTag({ path: CONTENT });
+  // Only the parent acts: its engine records a single fill.
+  const email = page.frameLocator('iframe[srcdoc]').locator('input[type=email]');
+  await email.dblclick({ modifiers: ['Meta'] });
+  await expect(email).toHaveValue(/@example\.(com|org|net)$/);
+  expect(await page.evaluate(() => (window as any).__fakefill.undo())).toBe(1);
+  expect(await email.inputValue()).toBe('');
 });

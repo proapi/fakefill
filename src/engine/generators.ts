@@ -3,33 +3,15 @@ import { faker as fakerPl } from '@faker-js/faker/locale/pl';
 import type { Faker } from '@faker-js/faker';
 import type { Locale } from '../shared/storage';
 
-/** The 20 default generators, in UI order. */
-export const DEFAULT_GENERATORS = [
-  { id: 'fullName', label: 'Full Name' },
-  { id: 'firstName', label: 'First Name' },
-  { id: 'lastName', label: 'Last Name' },
-  { id: 'username', label: 'Username' },
-  { id: 'email', label: 'Email' },
-  { id: 'password', label: 'Password' },
-  { id: 'phone', label: 'Phone' },
-  { id: 'jobTitle', label: 'Job Title' },
-  { id: 'company', label: 'Company' },
-  { id: 'address', label: 'Address' },
-  { id: 'city', label: 'City' },
-  { id: 'country', label: 'Country' },
-  { id: 'state', label: 'State' },
-  { id: 'zip', label: 'Zip' },
-  { id: 'words', label: 'Words' },
-  { id: 'sentence', label: 'Sentence' },
-  { id: 'paragraph', label: 'Paragraph' },
-  { id: 'text', label: 'Text' },
-  { id: 'dateTime', label: 'Date & time' },
-  { id: 'number', label: 'Number' },
-] as const;
+import { DEFAULT_GENERATORS, type DefaultGeneratorId } from '../shared/generators-list';
 
-export type DefaultGeneratorId = (typeof DEFAULT_GENERATORS)[number]['id'];
+export { DEFAULT_GENERATORS, type DefaultGeneratorId };
+
 /** Defaults plus internal generators used only by the type fallback. */
 export type GeneratorId = DefaultGeneratorId | 'url' | 'color';
+
+const GENERATOR_IDS = new Set<string>([...DEFAULT_GENERATORS.map((x) => x.id), 'url', 'color']);
+export const isGeneratorId = (id: string): id is GeneratorId => GENERATOR_IDS.has(id);
 
 export interface GenOptions {
   passwordLength: number;
