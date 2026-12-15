@@ -10,6 +10,7 @@ A Safari Web Extension for local use that fills inputs and forms with fake data.
 - **Rules** (Options → Fields): named rules match a field's name/id on any site. Unnamed rules match page URL (or RegEx) + CSS/XPath selector; in CSS, `a >> b` steps into a shadow root.
 - **Generators** (Options → Generators): change a default's options or language, replace it with your own JavaScript, add code that runs before/after it, or add custom generators (`Shop/Coupon` nests in the context menu). Code is a function body that returns the value and gets `fakeData`, `faker` and `element`. A field named like a generator uses it.
 - **Fill on page load** (Options → Settings): fill pages matching a URL list (whitelist or blacklist, prefix with `*` or RegEx), optionally also fields added later.
+- **Custom widgets**: ARIA comboboxes (React Select, MUI Select/Autocomplete, Vuetify, Angular Material, Google Forms dropdowns) are opened and an option is clicked; ARIA radio groups and checkboxes are clicked. No undo for these.
 - **Datasets** (Options → Datasets): import CSV tables and read them in generator code with `fakeData.getDatasetValue('People', 'email')`; within one fill all columns come from the same row.
 - **Backup** (Options → Backup): export generators, fields, datasets and settings as JSON; import by merging or overwriting.
 
@@ -26,7 +27,7 @@ npm run watch        # rebuild on change
 npm test             # unit tests (vitest + jsdom)
 npm run test:e2e     # engine tests in Playwright WebKit (first run: npx playwright install webkit)
 npm run typecheck
-npm run fixtures     # serve test-pages/ on http://127.0.0.1:5179 for manual testing
+npm run fixtures     # serve test-pages/ on http://127.0.0.1:5179 for manual testing (checklist: docs/safari-checklist.md)
 ```
 
 ## Load in Safari

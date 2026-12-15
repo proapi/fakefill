@@ -1,7 +1,8 @@
 import { formatDate, isGeneratorId, isoWeek, parseDate, randomDate } from './generators';
 import { customGenerator, isCustomId } from '../shared/generators-list';
 import { classify, fallback, type Match } from './heuristics';
-import { deepActiveElement, inputType, isContentEditableHost, isUsable, radioGroup } from './collect';
+import { deepActiveElement, inputType, isContentEditableHost, isUsable, radioGroup, widgetKind } from './collect';
+import { enqueue, fillAriaCheckbox, fillCombobox, fillRadioGroup, type ComboChoice } from './widgets';
 import { dispatchBlur, dispatchFocus, dispatchInputAndChange, dispatchKey, setEditableText, setNativeValue } from './dom';
 import { findRule, isOptionField, type RuleMatch } from './rules';
 import { snapshot } from './undo';
@@ -209,6 +210,43 @@ function ruleFor(el: Element, ctx: FillCtx): RuleMatch | null {
   return findRule(el, ctx.rules, ctx.href);
 }
 
+/** What a rule asks a widget to pick: an option text (static text, option value, or a generated value). */
+function widgetChoice(el: Element, rule: RuleMatch | null, session: FillSession): ComboChoice {
+  const random = <T,>(list: T[]) => session.f.helpers.arrayElement(list);
+  const a = rule?.action;
+  if (!a) return { random };
+  if (a.kind === 'static') return { random, wanted: a.text };
+  if (a.kind === 'value') return { random, wanted: a.value };
+  // An explicit generator rule: try to find its value among the options. Implicit name matches don't count.
+  if (a.kind === 'generator' && rule!.type !== 'generator-name') return { random, wanted: textValue(el, session, rule) };
+  return { random };
+}
+
+/**
+ * ARIA widgets (custom selects, radio groups, checkboxes). Comboboxes are queued: they open a popup
+ * and wait for it. Not recorded for undo: restoring their DOM would fight the framework that owns it.
+ */
+function fillWidget(el: Element, session: FillSession, rule: RuleMatch | null, ctx: FillCtx): boolean {
+  const kind = widgetKind(el);
+  if (kind === 'checkbox') {
+    const a = rule?.action;
+    const want = a?.kind === 'checked' ? a.checked : el.getAttribute('aria-required') === 'true' || session.f.datatype.boolean();
+    return fillAriaCheckbox(el, want);
+  }
+  if (kind === 'radiogroup') return fillRadioGroup(el, widgetChoice(el, rule, session));
+  const choice = widgetChoice(el, rule, session);
+  void enqueue(async () => {
+    const done = await fillCombobox(el, choice);
+    // A free-text combobox (no list showed up): type a value like any input.
+    if (!done && isInput(el) && el.isConnected) {
+      const snap = snapshot(el);
+      if (snap) session.entries.push(snap);
+      fillText(el, textValue(el, session, rule), ctx.keyEvents);
+    }
+  });
+  return true;
+}
+
 /** Fills the given fields; records undo snapshots in session.entries. Returns how many fields changed. */
 export function fillElements(els: Element[], session: FillSession, ctx: FillCtx): number {
   const seen = new Set<Element>();
@@ -237,6 +275,10 @@ export function fillElements(els: Element[], session: FillSession, ctx: FillCtx)
       continue;
     }
     if (ignored) continue;
+    if (widgetKind(el)) {
+      if (fillWidget(el, session, rule, ctx)) filled++;
+      continue;
+    }
     const snap = snapshot(el);
     if (snap) session.entries.push(snap);
     if (isInput(el) && el.type === 'checkbox') {

@@ -28,16 +28,45 @@ export function inputType(el: HTMLInputElement): string {
   return DATE_LIKE.has(attr) ? attr : 'text';
 }
 
+/**
+ * Custom widgets built from ARIA roles (React Select, MUI, Vuetify, Angular Material, Google Forms…):
+ * - combobox: role=combobox (or a trigger with aria-haspopup=listbox, or a collapsible role=listbox)
+ *   whose options appear in a listbox once opened; the innermost one when they nest
+ * - radiogroup: role=radiogroup made of non-native role=radio items
+ * - checkbox: a non-native role=checkbox / role=switch
+ */
+export type WidgetKind = 'combobox' | 'radiogroup' | 'checkbox';
+
+export function widgetKind(el: Element): WidgetKind | null {
+  if (isSelect(el) || isTextArea(el)) return null;
+  const role = el.getAttribute('role');
+  const native = isInput(el);
+  if (role === 'combobox' || (!native && el.getAttribute('aria-haspopup') === 'listbox' && role !== 'listbox' && role !== 'menuitem')) {
+    if (native && SKIP_INPUT_TYPES.has((el as HTMLInputElement).type)) return null;
+    return el.querySelector('[role=combobox]') ? null : 'combobox';
+  }
+  if (native) return null;
+  if (role === 'listbox' && el.hasAttribute('aria-expanded') && !el.parentElement?.closest('[role=combobox]')) return 'combobox';
+  if (role === 'radiogroup' && el.querySelector('[role=radio]:not(input)')) return 'radiogroup';
+  if ((role === 'checkbox' || role === 'switch') && !el.querySelector('input[type=checkbox]')) return 'checkbox';
+  return null;
+}
+
 export function isFillable(el: Element): boolean {
   if (isInput(el)) return !SKIP_INPUT_TYPES.has(el.type);
   if (isTextArea(el) || isSelect(el)) return true;
-  return isContentEditableHost(el);
+  return isContentEditableHost(el) || widgetKind(el) !== null;
 }
+
+const WIDGET_SELECTOR = '[role=combobox],[aria-haspopup=listbox],[role=listbox][aria-expanded],[role=radiogroup],[role=checkbox],[role=switch]';
 
 /** The field an event target belongs to (e.g. the contenteditable host for a click on its child). */
 export function resolveField(target: EventTarget | null | undefined): Element | null {
   if (!(isElement(target)) || isOwnUi(target)) return null;
   if (isFillable(target)) return target;
+  for (let w = target.closest(WIDGET_SELECTOR); w; w = w.parentElement?.closest(WIDGET_SELECTOR) ?? null) {
+    if (widgetKind(w)) return w;
+  }
   let host: Element | null = null;
   for (let n: Element | null = target.closest('[contenteditable]'); n && editableAttr(n); n = n.parentElement?.closest('[contenteditable]') ?? null) {
     host = n;
@@ -47,7 +76,12 @@ export function resolveField(target: EventTarget | null | undefined): Element | 
 
 export function isUsable(el: Element): boolean {
   if (el.matches(':disabled')) return false;
-  if ((isInput(el) || isTextArea(el)) && el.readOnly) return false;
+  if (el.getAttribute('aria-disabled') === 'true' || el.getAttribute('aria-readonly') === 'true') return false;
+  const widget = widgetKind(el);
+  // A read-only input acting as a combobox (Vuetify) is still chosen from its list.
+  if ((isInput(el) || isTextArea(el)) && el.readOnly && widget !== 'combobox') return false;
+  // Hidden mirror inputs of custom selects (MUI's aria-hidden native input) aren't for users.
+  if (isInput(el) && el.getAttribute('aria-hidden') === 'true' && el.tabIndex < 0) return false;
   return true;
 }
 

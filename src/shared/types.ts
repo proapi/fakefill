@@ -47,6 +47,8 @@ export interface ManageOptions {
 /** Exposed by engine.js (injected on demand) as globalThis.__fakefill. */
 export interface FakefillEngine {
   version: number;
+  /** Resolves when queued widget fills (custom selects) are done. */
+  idle(): Promise<void>;
   fill(scope: FillScope, target: Element | null, ctx?: FillContext): FillOutcome;
   /** Fills exactly these fields (page-load monitoring), as a page fill would. */
   fillFields(fields: Element[], ctx?: FillContext): FillOutcome;

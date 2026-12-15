@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>ARIA widgets</title><link rel="stylesheet" href="fixtures.css">
+<style>
+  [role=radio], [role=checkbox], [role=option] { cursor: pointer; padding: 2px 6px; }
+  [aria-checked=true] { font-weight: bold; }
+  [aria-checked=true]::before { content: '● '; }
+  #gf-drop { border: 1px solid #999; display: inline-block; min-width: 140px; }
+  #gf-drop[aria-expanded=false] [role=option][aria-selected=false] { display: none; }
+  .overlay { position: absolute; background: white; border: 1px solid #999; }
+</style></head>
+<body>
+<h1>ARIA widgets</h1>
+<p>Google Forms style (role=radio / checkbox / listbox divs) and an Angular Material style select whose list is added to the end of the body when opened.</p>
+<form id="af">
+  <p>Size</p>
+  <div role="radiogroup" id="gf-size" aria-label="Size">
+    <div role="radio" aria-checked="false" data-value="S" aria-label="Small">Small</div>
+    <div role="radio" aria-checked="false" data-value="M" aria-label="Medium">Medium</div>
+    <div role="radio" aria-checked="false" data-value="L" aria-label="Large">Large</div>
+  </div>
+  <p><span role="checkbox" id="gf-news" aria-checked="false" tabindex="0">Newsletter</span></p>
+  <p><span role="checkbox" id="gf-terms" aria-checked="false" aria-required="true" tabindex="0">Terms (required)</span></p>
+  <p>Transport</p>
+  <div role="listbox" id="gf-drop" aria-expanded="false" tabindex="0">
+    <div role="option" aria-selected="true" data-value="">Choose</div>
+    <div role="option" aria-selected="false" data-value="car">Car</div>
+    <div role="option" aria-selected="false" data-value="bike">Bike</div>
+    <div role="option" aria-selected="false" data-value="train">Train</div>
+  </div>
+  <p>Colour</p>
+  <div role="combobox" id="mat-colour" aria-haspopup="listbox" aria-expanded="false" tabindex="0" style="border:1px solid #999; display:inline-block; min-width:140px">
+    <span class="value">Pick a colour</span>
+  </div>
+  <p><input name="nickname" id="nickname"></p>
+</form>
+<pre id="state"></pre>
+<script>
+  const state = { size: null, news: false, terms: false, transport: '', colour: '' };
+  const show = () => (document.getElementById('state').textContent = JSON.stringify(state));
+  show();
+  document.querySelectorAll('#gf-size [role=radio]').forEach((r) => r.addEventListener('click', () => {
+    document.querySelectorAll('#gf-size [role=radio]').forEach((x) => x.setAttribute('aria-checked', String(x === r)));
+    state.size = r.dataset.value; show();
+  }));
+  for (const [id, key] of [['gf-news', 'news'], ['gf-terms', 'terms']]) {
+    const c = document.getElementById(id);
+    c.addEventListener('click', () => { const v = c.getAttribute('aria-checked') !== 'true'; c.setAttribute('aria-checked', String(v)); state[key] = v; show(); });
+  }
+  const drop = document.getElementById('gf-drop');
+  drop.addEventListener('click', (e) => {
+    const opt = e.target.closest('[role=option]');
+    if (drop.getAttribute('aria-expanded') === 'false') { drop.setAttribute('aria-expanded', 'true'); return; }
+    if (opt) {
+      drop.querySelectorAll('[role=option]').forEach((o) => o.setAttribute('aria-selected', String(o === opt)));
+      state.transport = opt.dataset.value; show();
+    }
+    drop.setAttribute('aria-expanded', 'false');
+  });
+  const mat = document.getElementById('mat-colour');
+  let overlay = null;
+  const close = () => { overlay?.remove(); overlay = null; mat.setAttribute('aria-expanded', 'false'); mat.removeAttribute('aria-controls'); };
+  mat.addEventListener('click', () => {
+    if (overlay) return close();
+    // Opens a tick later, like an animated overlay.
+    setTimeout(() => {
+      overlay = document.createElement('div');
+      overlay.className = 'overlay';
+      overlay.id = 'mat-panel';
+      overlay.setAttribute('role', 'listbox');
+      for (const c of ['Red', 'Green', 'Blue']) {
+        const o = document.createElement('div');
+        o.setAttribute('role', 'option');
+        o.textContent = c;
+        o.addEventListener('click', () => { mat.querySelector('.value').textContent = c; state.colour = c; show(); close(); });
+        overlay.append(o);
+      }
+      document.body.append(overlay);
+      mat.setAttribute('aria-expanded', 'true');
+      mat.setAttribute('aria-controls', 'mat-panel');
+    }, 120);
+  });
+  mat.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+</script>
+</body></html>

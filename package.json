@@ -14,7 +14,10 @@
     "icons": "node scripts/icons.mjs"
   },
   "devDependencies": {
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
     "@faker-js/faker": "^10.6.0",
+    "@mui/material": "^9.6.0",
     "@playwright/test": "^1.66.0",
     "@types/chrome": "^0.3.10",
     "@types/node": "^26.6.12",
@@ -22,9 +25,11 @@
     "jsdom": "^31.3.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-select": "^5.10.2",
     "sval": "^0.6.12",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2",
-    "vue": "^3.5.47"
+    "vue": "^3.5.47",
+    "vuetify": "^4.4.0"
   }
 }

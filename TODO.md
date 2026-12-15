@@ -113,7 +113,7 @@ The custom-JS spike is the riskiest one. Run it whenever convenient, but it must
   - id, type (single | form | page | multiple-fields | preview)
   - **one consistent identity per session**: generate first and last name first, then derive Full Name, Email and Username (optionally the company domain) from them, so a filled form looks like one person
   - a cache of the last generated value per generator, so password and confirm-password match
-- [ ] Field matcher, in priority order:
+- [x] Field matcher, in priority order:
   1. Unnamed rules (URL or RegEx + CSS or XPath, by priority) **[M2]** ✅
   2. Named rules (id/name equals the rule name, including generator names) **[M2]** ✅
   3. Heuristics **[M1]** ✅
@@ -134,7 +134,7 @@ The custom-JS spike is the riskiest one. Run it whenever convenient, but it must
 ## 3. Content script
 - [x] **[M1]** Keep it small: it runs in every frame of every page. It only tracks the last focused input and the last right-clicked element, listens for double-clicks and shortcut keys, and answers messages from the background and popup. The engine (matcher, filler, generators) is injected into the frame on first use (see the spike in section 1).
 - [x] **[M1]** Double-click handlers: Cmd = fill one field, Cmd+Shift = fill the form. The modifiers come from settings.
-- [ ] Fill scopes:
+- [x] Fill scopes:
   - single **[M1]** ✅
   - form **[M1]** ✅: use `el.form`, so inputs linked with `form="id"` outside the `<form>` element count too; the input alone if `el.form` is null
   - page **[M1]** ✅: all visible, enabled, non-ignored fields; decide visibility with `el.checkVisibility()`
@@ -169,7 +169,7 @@ The custom-JS spike is the riskiest one. Run it whenever convenient, but it must
 - [x] **[M3] Backup & Restore**: JSON export with checkboxes for sections, and import with overwrite or merge per section. (Settings are always replaced: merging them means the same.)
 
 ## 7. Testing
-- [ ] **[M1 onwards]** (M1 coverage done) Unit tests (vitest + jsdom) for generators, the matcher (rule priority, heuristics), selector and XPath helpers, and the undo stack.
+- [x] **[M1 onwards]** Unit tests (vitest + jsdom) for generators, the matcher (rule priority, heuristics), selector and XPath helpers, and the undo stack.
 - [x] **[M1 onwards]** (strict-CSP page added in M3: `csp.html`) `test-pages/`: static HTML fixtures covering:
   - plain forms and forms without `<form>`
   - inputs linked to a form with `form="id"`
@@ -182,11 +182,11 @@ The custom-JS spike is the riskiest one. Run it whenever convenient, but it must
   - password + confirm
   - maxlength and pattern
   - a page with a strict CSP (for the custom-code spike)
-- [ ] **[M1 onwards]** (M1 coverage done) Playwright (WebKit): load each fixture, inject the built engine bundle into the page, run fills, and assert values, fired events (React/Vue state updates), maxlength and undo. Playwright can't load Safari extensions, so this covers the engine, not the extension wiring.
-- [ ] Manual checklist in Safari for every trigger in section 0, plus the site-access prompt.
+- [x] **[M1 onwards]** Playwright (WebKit): load each fixture, inject the built engine bundle into the page, run fills, and assert values, fired events (React/Vue state updates), maxlength and undo. Playwright can't load Safari extensions, so this covers the engine, not the extension wiring.
+- [x] Manual checklist in Safari for every trigger in section 0, plus the site-access prompt. ([docs/safari-checklist.md](docs/safari-checklist.md))
 
 ## 8. Nice to have / later
 - [x] Datasets (CSV import) + `getDatasetValue`. (Options → Datasets; one random row per dataset per fill session, so columns of a record stay together. Backed up as their own section.)
-- [ ] Integrations for custom widgets (React Select, MUI, Vuetify, Angular Material, Google Forms).
+- [x] Integrations for custom widgets (React Select, MUI, Vuetify, Angular Material, Google Forms). One generic ARIA handler (`src/engine/widgets.ts`): comboboxes are opened with a pointer click (then ArrowDown), an option is clicked in the listbox they show, and the popup is closed; `role=radio`/`checkbox`/`switch` items are clicked. Tested against real React Select, MUI and Vuetify, and a static Google Forms / Angular Material look-alike (`aria.html`), not real Angular or Google Forms. Limits: no undo for widgets; multi-selects get one more option per fill; Manage field and option rules don't cover widgets (named/unnamed rules with static text, ignore, or a generator whose value matches an option do).
 - [x] "Loaded libraries" for custom code: bundle faker and expose it as `faker` inside custom code. (Done in M3.)
 - [ ] iOS/iPadOS build (the converter can create one too).

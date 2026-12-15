@@ -11,6 +11,7 @@ import { fieldInfo, findRule, ruleUpdateFor } from './rules';
 import { countMatches, uniqueSelector } from './selectors';
 import { FillSession, type SessionType } from './session';
 import { UndoStack } from './undo';
+import { widgetsIdle } from './widgets';
 import { DEFAULT_SETTINGS } from '../shared/storage';
 import { emptyRules, namedKey, type Action } from '../shared/rules';
 import { emptyGenerators, generatorLabel, resolveGenerator, setCustomGenerators } from '../shared/generators-list';
@@ -62,7 +63,8 @@ function createEngine(): FakefillEngine {
   const scoped = (scope: FillScope, target: Element | null, ctx: FillContext) => fieldsForScope(scope, target, settingsOf(ctx));
 
   return {
-    version: 3,
+    version: 4,
+    idle: () => widgetsIdle().then(() => undefined),
     fill: (scope, target, ctx = {}) => run(scope, scoped(scope, target, ctx), ctx),
     fillFields: (fields, ctx = {}) => {
       const s = settingsOf(ctx);
@@ -91,4 +93,4 @@ function createEngine(): FakefillEngine {
 }
 
 // A newer engine replaces an older one left in the frame by a previous version of the extension.
-if (!globalThis.__fakefill || globalThis.__fakefill.version < 3) globalThis.__fakefill = createEngine();
+if (!globalThis.__fakefill || globalThis.__fakefill.version < 4) globalThis.__fakefill = createEngine();
