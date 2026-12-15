@@ -1,0 +1,106 @@
+import { dispatchInputAndChange, setNativeChecked, setNativeValue } from './dom';
+
+export type UndoEntry =
+  | { kind: 'value'; el: HTMLInputElement | HTMLTextAreaElement; value: string }
+  | { kind: 'checked'; el: HTMLInputElement; checked: boolean }
+  | { kind: 'select'; el: HTMLSelectElement; selected: boolean[] }
+  | { kind: 'editable'; el: HTMLElement; html: string };
+
+export function snapshot(el: Element): UndoEntry | null {
+  if (el instanceof HTMLInputElement) {
+    if (el.type === 'checkbox' || el.type === 'radio') return { kind: 'checked', el, checked: el.checked };
+    return { kind: 'value', el, value: el.value };
+  }
+  if (el instanceof HTMLTextAreaElement) return { kind: 'value', el, value: el.value };
+  if (el instanceof HTMLSelectElement) return { kind: 'select', el, selected: Array.from(el.options, (o) => o.selected) };
+  if (el instanceof HTMLElement) return { kind: 'editable', el, html: el.innerHTML };
+  return null;
+}
+
+/** Restores snapshots, firing the same events as a fill. Returns the number of fields changed back. */
+export function restore(entries: UndoEntry[]): number {
+  let changed = 0;
+  const radiosToClear: HTMLInputElement[] = [];
+  // Previously checked radios first, so clicking them unchecks the rest of their group.
+  const wasChecked = (e: UndoEntry) => Number(e.kind === 'checked' && e.checked);
+  const ordered = [...entries].sort((a, b) => wasChecked(b) - wasChecked(a));
+  for (const e of ordered) {
+    if (!e.el.isConnected) continue;
+    switch (e.kind) {
+      case 'value':
+        if (e.el.value === e.value) break;
+        setNativeValue(e.el, e.value);
+        dispatchInputAndChange(e.el, e.value);
+        changed++;
+        break;
+      case 'checked':
+        if (e.el.checked === e.checked) break;
+        if (e.el.type === 'radio' && !e.checked) {
+          radiosToClear.push(e.el);
+          break;
+        }
+        e.el.click();
+        changed++;
+        break;
+      case 'select': {
+        const current = Array.from(e.el.options, (o) => o.selected);
+        if (current.every((s, i) => s === e.selected[i])) break;
+        Array.from(e.el.options).forEach((o, i) => (o.selected = e.selected[i] ?? false));
+        dispatchInputAndChange(e.el);
+        changed++;
+        break;
+      }
+      case 'editable':
+        if (e.el.innerHTML === e.html) break;
+        e.el.innerHTML = e.html;
+        e.el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+        changed++;
+        break;
+    }
+  }
+  // A group that had nothing checked before the fill: uncheck what the fill selected.
+  for (const r of radiosToClear) {
+    if (!r.checked) continue;
+    setNativeChecked(r, false);
+    dispatchInputAndChange(r);
+    changed++;
+  }
+  return changed;
+}
+
+export class UndoStack {
+  private stack: { at: number; entries: UndoEntry[] }[] = [];
+
+  constructor(private readonly limit = 20) {}
+
+  push(entries: UndoEntry[]): void {
+    if (!entries.length) return;
+    this.stack.push({ at: Date.now(), entries });
+    if (this.stack.length > this.limit) this.stack.shift();
+  }
+
+  /** Undoes the last fill. With `el`, restores only that field from the latest fill that touched it. */
+  undo(el?: Element): number {
+    if (!el) {
+      const last = this.stack.pop();
+      return last ? restore(last.entries) : 0;
+    }
+    for (let i = this.stack.length - 1; i >= 0; i--) {
+      const mine = this.stack[i].entries.filter((e) => e.el === el);
+      if (mine.length) {
+        this.stack[i].entries = this.stack[i].entries.filter((e) => e.el !== el);
+        if (!this.stack[i].entries.length) this.stack.splice(i, 1);
+        return restore(mine);
+      }
+    }
+    return 0;
+  }
+
+  get canUndo(): boolean {
+    return this.stack.length > 0;
+  }
+
+  get lastAt(): number {
+    return this.stack.at(-1)?.at ?? 0;
+  }
+}

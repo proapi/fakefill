@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Basic form</title><link rel="stylesheet" href="fixtures.css"></head>
+<body>
+<h1>Basic form</h1>
+<form id="f1" onsubmit="return false">
+  <label>First name <input name="first_name" id="first"></label>
+  <label>Last name <input name="last_name" id="last"></label>
+  <label>Email <input type="email" name="email" id="email"></label>
+  <label>Username <input name="username" id="username"></label>
+  <label>Password <input type="password" name="password" id="password"></label>
+  <label>Confirm password <input type="password" name="password_confirm" id="password2"></label>
+  <label>Phone <input type="tel" name="phone" id="phone"></label>
+  <label>Company <input name="company" id="company"></label>
+  <label>Job title <input name="job_title" id="job"></label>
+  <label>Street address <input name="street" id="street"></label>
+  <label>City <input name="city" id="city"></label>
+  <label>State <input name="state" id="state"></label>
+  <label>Postal code <input name="zip" id="zip"></label>
+  <label>Country
+    <select name="country" id="country">
+      <option value="">Select a country…</option>
+      <option value="pl">Poland</option><option value="de">Germany</option><option value="us">United States</option>
+    </select>
+  </label>
+  <label>Birth date <input type="date" name="birthdate" id="birth"></label>
+  <label>Age <input type="number" name="age" id="age" min="18" max="99"></label>
+  <label>Website <input type="url" name="website" id="website"></label>
+  <label>Message <textarea name="message" id="message"></textarea></label>
+  <fieldset><legend>Plan</legend>
+    <label><input type="radio" name="plan" value="free" checked> Free</label>
+    <label><input type="radio" name="plan" value="pro"> Pro</label>
+    <label><input type="radio" name="plan" value="team"> Team</label>
+  </fieldset>
+  <label><input type="checkbox" name="terms" id="terms" required> I accept the terms</label>
+  <label>Readonly <input name="ro" id="ro" value="keep" readonly></label>
+  <label>Disabled <input name="dis" id="dis" value="keep" disabled></label>
+  <input name="hidden_css" id="hiddencss" style="display:none">
+  <input type="hidden" name="token" id="token" value="keep">
+  <button>Submit</button>
+</form>
+<label>Newsletter email (outside the form, <code>form="f1"</code>) <input type="email" form="f1" id="outside" name="newsletter_email"></label>
+
+<h2>Second form</h2>
+<form id="f2" onsubmit="return false"><label>Nickname <input name="nickname" id="nick"></label></form>
+</body></html>

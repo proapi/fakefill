@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><title>Limits</title><link rel="stylesheet" href="fixtures.css"></head>
+<body>
+<h1>Limits</h1>
+<form id="f3" onsubmit="return false">
+  <label>Kod pocztowy <input name="kod" id="kod" pattern="[0-9]{2}-[0-9]{3}"></label>
+  <label>Short <input name="short" id="short" maxlength="5"></label>
+  <p><span>Miasto</span> <input class="noid"></p>
+  <label>Bio <input name="bio" id="minlen" minlength="40"></label>
+  <label>Quantity <input type="number" name="qty" id="qty" min="1" max="10"></label>
+  <label>Price <input type="number" name="price" id="price" min="0" max="5" step="0.25"></label>
+  <label>Volume <input type="range" id="range" min="0" max="10"></label>
+  <label>Color <input type="color" id="color"></label>
+  <label>Meeting <input type="datetime-local" id="dtl" min="2025-01-01T00:00" max="2025-12-31T23:59"></label>
+  <label>Month <input type="month" id="month"></label>
+  <label>Week <input type="week" id="week"></label>
+  <label>Time <input type="time" id="time"></label>
+  <label>Skills <select multiple id="multi"><option>JS</option><option>TS</option><option>Go</option><option>Rust</option></select></label>
+  <label>Nickname <input name="nickname" id="acoff" autocomplete="off"></label>
+</form>
+
+<h2>Without a form element</h2>
+<div id="noform">
+  <label>Full name <input id="nf-name" name="full_name"></label>
+  <div contenteditable="true" id="editable" aria-label="Notes"></div>
+</div>
+</body></html>

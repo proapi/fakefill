@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Shadow DOM</title><link rel="stylesheet" href="fixtures.css"></head>
+<body>
+<h1>Shadow DOM</h1>
+<label>Company (light DOM) <input id="outer" name="company"></label>
+<profile-card id="card"></profile-card>
+<script>
+  customElements.define('nested-field', class extends HTMLElement {
+    constructor() {
+      super();
+      this.attachShadow({ mode: 'open' }).innerHTML = '<label>City <input id="s-city"></label>';
+    }
+  });
+  customElements.define('profile-card', class extends HTMLElement {
+    constructor() {
+      super();
+      this.attachShadow({ mode: 'open' }).innerHTML =
+        '<form id="sf"><label>First name <input name="first_name" id="s-first"></label>' +
+        '<label>Email <input type="email" id="s-email"></label></form><nested-field></nested-field>';
+    }
+  });
+</script>
+</body></html>

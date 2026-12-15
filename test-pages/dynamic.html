@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Dynamic fields</title><link rel="stylesheet" href="fixtures.css"></head>
+<body>
+<h1>Dynamically added fields</h1>
+<form id="df" onsubmit="return false"><div id="list"></div><button type="button" id="add">Add a contact</button></form>
+<script>
+  let n = 0;
+  document.getElementById('add').addEventListener('click', () => {
+    n++;
+    document.getElementById('list').insertAdjacentHTML('beforeend',
+      '<fieldset><legend>Contact ' + n + '</legend>' +
+      '<label>Name <input name="name_' + n + '"></label>' +
+      '<label>Email <input type="email" name="email_' + n + '"></label></fieldset>');
+  });
+</script>
+</body></html>

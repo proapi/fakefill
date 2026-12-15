@@ -1,0 +1,5 @@
+body { font: 14px/1.5 -apple-system, system-ui, sans-serif; max-width: 720px; margin: 24px auto; padding: 0 16px; }
+label { display: block; margin: 6px 0; }
+fieldset { margin: 8px 0; }
+[contenteditable] { border: 1px solid #aaa; min-height: 3em; padding: 4px; }
+pre { background: rgba(127,127,127,.1); padding: 8px; white-space: pre-wrap; }
