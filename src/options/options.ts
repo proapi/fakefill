@@ -2,6 +2,7 @@ import { api } from '../shared/api';
 import { generatorChoices, setCustomGenerators } from '../shared/generators-list';
 import type { App } from './app';
 import { renderBackup } from './backup';
+import { renderDatasets } from './datasets';
 import { renderGenerators } from './generators';
 import { checkbox, empty, h, selectOf, setting, table } from './ui';
 import {
@@ -36,8 +37,8 @@ import {
 
 const content = document.getElementById('content')!;
 let data: StoredData;
-type Tab = 'generators' | 'fields' | 'settings' | 'backup';
-const TABS: Tab[] = ['generators', 'fields', 'settings', 'backup'];
+type Tab = 'generators' | 'fields' | 'datasets' | 'settings' | 'backup';
+const TABS: Tab[] = ['generators', 'fields', 'datasets', 'settings', 'backup'];
 let tab: Tab = TABS.find((t) => '#' + t === location.hash) ?? 'fields';
 /** Row being edited ("named:<key>", "unnamed:<id>", "option:<id>"); re-renders keep it open. */
 let editing: string | null = null;
@@ -385,6 +386,8 @@ function renderSettings(): HTMLElement {
     menuStatusLine(),
     setting('autocomplete="off"', checkbox(s.ignoreAutocompleteOff, (v) => save((d) => (d.settings.ignoreAutocompleteOff = v))),
       'Skip these fields in form and page fills'),
+    setting('Key events', checkbox(s.keyEvents, (v) => save((d) => (d.settings.keyEvents = v))),
+      'Also send keydown/keyup when filling text (for pages that validate on key presses)'),
     h('h2', {}, 'Double-click'),
     setting('Fill a field', modifiersEditor('fillFieldModifiers', modsError)),
     setting('Fill its form', modifiersEditor('fillFormModifiers', modsError)),
@@ -421,6 +424,7 @@ function render(): void {
   content.replaceChildren(
     tab === 'generators' ? renderGenerators(app)
     : tab === 'fields' ? renderFields(data.fields)
+    : tab === 'datasets' ? renderDatasets(app)
     : tab === 'backup' ? renderBackup(app)
     : renderSettings(),
   );

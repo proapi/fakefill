@@ -26,6 +26,7 @@ function createEngine(): FakefillEngine {
     const gens = ctx.generators ?? emptyGenerators();
     setCustomGenerators(gens.custom);
     const session: FillSession = new FillSession(type, fakerFor(s.locale), undefined, gens, {
+      datasets: ctx.datasets,
       fillElement: (el) => void fillElements([el], session, { ...fctx, scope: 'single', forced: undefined }),
       matchFor: (el) => {
         const rule = findRule(el, fctx.rules, fctx.href);
@@ -51,7 +52,7 @@ function createEngine(): FakefillEngine {
   }
 
   const run = (scope: FillScope, fields: Element[], ctx: FillContext, forced?: Action) => {
-    const fctx: FillCtx = { scope, rules: ctx.rules, href: hrefOf(ctx), forced };
+    const fctx: FillCtx = { scope, rules: ctx.rules, href: hrefOf(ctx), forced, keyEvents: settingsOf(ctx).keyEvents };
     const session = newSession(scope === 'selection' ? 'multiple-fields' : scope, ctx, fctx);
     const filled = fillElements(fields, session, fctx);
     undo.push(session.entries);

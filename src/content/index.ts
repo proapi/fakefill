@@ -32,7 +32,7 @@ function init(): void {
 
   const fieldOf = (e: Event) => resolveField(e.composedPath()[0]);
   const fromOwnUi = (e: Event) => e.composedPath().some((n) => isElement(n) && isOwnUi(n));
-  const ctx = (): FillContext => ({ settings: data.settings, rules: data.fields, href: location.href, generators: data.generators });
+  const ctx = (): FillContext => ({ settings: data.settings, rules: data.fields, href: location.href, generators: data.generators, datasets: data.datasets });
 
   const focusedField = (): Element | null => {
     const el = deepActiveElement();

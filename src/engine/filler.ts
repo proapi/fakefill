@@ -2,7 +2,7 @@ import { formatDate, isGeneratorId, isoWeek, parseDate, randomDate } from './gen
 import { customGenerator, isCustomId } from '../shared/generators-list';
 import { classify, fallback, type Match } from './heuristics';
 import { deepActiveElement, inputType, isContentEditableHost, isUsable, radioGroup } from './collect';
-import { dispatchBlur, dispatchFocus, dispatchInputAndChange, setEditableText, setNativeValue } from './dom';
+import { dispatchBlur, dispatchFocus, dispatchInputAndChange, dispatchKey, setEditableText, setNativeValue } from './dom';
 import { findRule, isOptionField, type RuleMatch } from './rules';
 import { snapshot } from './undo';
 import type { FillSession } from './session';
@@ -21,6 +21,8 @@ export interface FillCtx {
   href: string;
   /** Use this action for every field instead of looking up rules (context menu / popup choice). */
   forced?: Action;
+  /** Fire keydown/keyup around each text fill (Settings → developer option). */
+  keyEvents?: boolean;
 }
 
 function decimalsOf(n: number): number {
@@ -179,15 +181,18 @@ function fillSelect(el: HTMLSelectElement, session: FillSession, action: OptionA
   return true;
 }
 
-function fillText(el: Element, value: string): void {
+function fillText(el: Element, value: string, keyEvents = false): void {
   const active = deepActiveElement(el.ownerDocument) === el;
   if (!active) dispatchFocus(el);
+  const key = (type: string) => keyEvents && dispatchKey(el, type, value.slice(-1));
+  key('keydown');
   if (isInput(el) || isTextArea(el)) {
     setNativeValue(el, value);
     dispatchInputAndChange(el, value);
   } else if (isHTMLElement(el)) {
     setEditableText(el, value);
   }
+  key('keyup');
   if (!active) dispatchBlur(el);
 }
 
@@ -242,7 +247,7 @@ export function fillElements(els: Element[], session: FillSession, ctx: FillCtx)
     } else if (isSelect(el)) {
       if (fillSelect(el, session, (rule?.action as OptionAction | undefined) ?? null)) filled++;
     } else if (isInput(el) || isTextArea(el) || isContentEditableHost(el)) {
-      fillText(el, textValue(el, session, rule));
+      fillText(el, textValue(el, session, rule), ctx.keyEvents);
       filled++;
     }
   }

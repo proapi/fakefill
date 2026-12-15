@@ -121,7 +121,7 @@ The custom-JS spike is the riskiest one. Run it whenever convenient, but it must
 
   A matched rule points to a generator, Static Text or Ignore Field. Static and Ignore are values a rule can have, not a separate tier.
 - [x] **[M1]** Heuristic dictionary: EN + PL keywords (imie/first, nazwisko/last, ulica/street, kod/zip, miasto/city, telefon/phone, firma/company, …) and `autocomplete` tokens.
-- [x] **[M1]** Element filler (optional keydown/keyup not done yet):
+- [x] **[M1]** Element filler (optional keydown/keyup: Settings → Key events):
   - set the value through the native `value` setter so React and Vue notice
   - fire `focus`, `keydown`/`keyup` (optional), `input`, `change`, `blur`
   - respect `maxlength`, `min`/`max`/`step`, `pattern` (best effort), `readonly`/`disabled`
@@ -129,7 +129,7 @@ The custom-JS spike is the riskiest one. Run it whenever convenient, but it must
 - [x] **[M1]** Option fields: select (a random non-placeholder option), radio group (pick one), checkbox (random, or a rule).
 - [x] **[M2]** Unique CSS selector generator and an XPath evaluator. CSS selectors use ` >> ` to step into shadow roots.
 - [x] **[M1]** Undo stack: snapshot the values before each fill session and restore them for one field or the whole form.
-- [x] **[M3]** `fakeData` API exposed to custom code, using the mechanism chosen in the step 1 spike. (`getDatasetValue` throws until datasets exist.)
+- [x] **[M3]** `fakeData` API exposed to custom code, using the mechanism chosen in the step 1 spike. (`getDatasetValue` reads Options → Datasets.)
 
 ## 3. Content script
 - [x] **[M1]** Keep it small: it runs in every frame of every page. It only tracks the last focused input and the last right-clicked element, listens for double-clicks and shortcut keys, and answers messages from the background and popup. The engine (matcher, filler, generators) is injected into the frame on first use (see the spike in section 1).
@@ -186,7 +186,7 @@ The custom-JS spike is the riskiest one. Run it whenever convenient, but it must
 - [ ] Manual checklist in Safari for every trigger in section 0, plus the site-access prompt.
 
 ## 8. Nice to have / later
-- [ ] Datasets (CSV import) + `getDatasetValue`.
+- [x] Datasets (CSV import) + `getDatasetValue`. (Options → Datasets; one random row per dataset per fill session, so columns of a record stay together. Backed up as their own section.)
 - [ ] Integrations for custom widgets (React Select, MUI, Vuetify, Angular Material, Google Forms).
 - [x] "Loaded libraries" for custom code: bundle faker and expose it as `faker` inside custom code. (Done in M3.)
 - [ ] iOS/iPadOS build (the converter can create one too).

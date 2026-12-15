@@ -23,6 +23,7 @@ import {
   type GeneratorsData,
 } from '../shared/generators-list';
 import type { UndoEntry } from './undo';
+import type { Dataset } from '../shared/csv';
 
 export type SessionType = 'single' | 'form' | 'page' | 'multiple-fields' | 'preview';
 
@@ -31,6 +32,8 @@ export interface SessionHooks {
   fillElement?(el: Element): void;
   matchFor?(el: Element): { generator: string; label: string; source: string } | null;
   fakeValueFor?(fieldName: string): string | null;
+  /** CSV tables for getDatasetValue(). */
+  datasets?: Dataset[];
 }
 
 /** The `fakeData` object generator code receives. */
@@ -44,7 +47,7 @@ export interface FakeDataApi {
   triggerInputChangeEvent(el: Element, eventName?: string): void;
   getFillSessionId(): string;
   getFillSessionType(): SessionType;
-  getDatasetValue(dataset: string, column: string): string;
+  getDatasetValue(dataset: string, column: string | number): string;
   getCurrentGeneratorLabel(): string;
 }
 
@@ -63,6 +66,8 @@ export class FillSession {
   /** Errors thrown by generator code in this session (also logged). */
   readonly errors: string[] = [];
   private readonly stable = new Map<string, string>();
+  /** One row per dataset per session, so columns of the same record go together. */
+  private readonly datasetRows = new Map<string, number>();
   private depth = 0;
 
   constructor(
@@ -156,6 +161,23 @@ export class FillSession {
     }
   }
 
+  /** A cell of a random row (the same row for the whole session); column by name or 0-based index. */
+  datasetValue(name: string, column: string | number): string {
+    const list = this.hooks.datasets ?? [];
+    const key = name.trim().toLowerCase();
+    const ds = list.find((d) => d.id === name) ?? list.find((d) => d.name.trim().toLowerCase() === key);
+    if (!ds) throw new Error('No dataset called "' + name + '"');
+    if (!ds.rows.length) return '';
+    let row = this.datasetRows.get(ds.id);
+    if (row === undefined) {
+      row = this.f.number.int({ min: 0, max: ds.rows.length - 1 });
+      this.datasetRows.set(ds.id, row);
+    }
+    const col = typeof column === 'number' ? column : ds.columns.findIndex((c) => c.trim().toLowerCase() === String(column).trim().toLowerCase());
+    if (col < 0 || col >= ds.columns.length) throw new Error('Dataset "' + ds.name + '" has no column "' + column + '"');
+    return ds.rows[row][col] ?? '';
+  }
+
   private fail(id: string, e: unknown): void {
     const msg = generatorLabel(id) + ': ' + (e instanceof Error ? e.message : String(e));
     this.errors.push(msg);
@@ -190,9 +212,7 @@ export class FillSession {
       },
       getFillSessionId: () => this.id,
       getFillSessionType: () => this.type,
-      getDatasetValue: () => {
-        throw new Error('Datasets are not supported yet');
-      },
+      getDatasetValue: (dataset, column) => this.datasetValue(String(dataset), column),
       getCurrentGeneratorLabel: () => generatorLabel(id),
     };
   }

@@ -2,8 +2,8 @@
 import { applyUpdate } from './rules';
 import { migrate, SCHEMA_VERSION, type StoredData } from './storage';
 
-export type Section = 'generators' | 'fields' | 'settings';
-export const SECTIONS: Section[] = ['generators', 'fields', 'settings'];
+export type Section = 'generators' | 'fields' | 'datasets' | 'settings';
+export const SECTIONS: Section[] = ['generators', 'fields', 'datasets', 'settings'];
 
 export interface BackupFile {
   app: 'fakefill';
@@ -12,6 +12,7 @@ export interface BackupFile {
   generators?: StoredData['generators'];
   fields?: StoredData['fields'];
   settings?: StoredData['settings'];
+  datasets?: StoredData['datasets'];
 }
 
 export function exportBackup(data: StoredData, sections: Section[]): BackupFile {
@@ -62,6 +63,15 @@ export function importBackup(current: StoredData, text: string, sections: Sectio
           const i = next.generators.custom.findIndex((x) => x.id === g.id || x.name.toLowerCase() === g.name.toLowerCase());
           if (i >= 0) next.generators.custom[i] = g;
           else next.generators.custom.push(g);
+        }
+      }
+    } else if (s === 'datasets') {
+      if (mode === 'overwrite') next.datasets = incoming.datasets;
+      else {
+        for (const ds of incoming.datasets) {
+          const i = next.datasets.findIndex((x) => x.id === ds.id || x.name.toLowerCase() === ds.name.toLowerCase());
+          if (i >= 0) next.datasets[i] = ds;
+          else next.datasets.push(ds);
         }
       }
     } else {

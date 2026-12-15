@@ -4,7 +4,7 @@ import { saveData } from '../shared/storage';
 import type { App } from './app';
 import { h } from './ui';
 
-const LABELS: Record<Section, string> = { generators: 'Generators', fields: 'Fields', settings: 'Settings' };
+const LABELS: Record<Section, string> = { generators: 'Generators', fields: 'Fields', datasets: 'Datasets', settings: 'Settings' };
 
 function sectionBoxes(): { el: HTMLElement; read(): Section[] } {
   const boxes = SECTIONS.map((s) => [s, h('input', { type: 'checkbox', checked: true })] as const);

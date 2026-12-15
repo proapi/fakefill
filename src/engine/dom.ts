@@ -21,6 +21,11 @@ export function setNativeChecked(el: HTMLInputElement, checked: boolean): void {
   else el.checked = checked;
 }
 
+/** A synthetic key event for pages that validate on keydown/keyup (key: the value's last character). */
+export function dispatchKey(el: Element, type: string, key: string): void {
+  el.dispatchEvent(new KeyboardEvent(type, { bubbles: true, composed: true, cancelable: true, key: key || 'Unidentified' }));
+}
+
 export function dispatchInputAndChange(el: Element, data: string | null = null): void {
   el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertReplacementText', data }));
   el.dispatchEvent(new Event('change', { bubbles: true }));

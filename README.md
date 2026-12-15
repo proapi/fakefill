@@ -10,11 +10,12 @@ A Safari Web Extension for local use that fills inputs and forms with fake data.
 - **Rules** (Options → Fields): named rules match a field's name/id on any site. Unnamed rules match page URL (or RegEx) + CSS/XPath selector; in CSS, `a >> b` steps into a shadow root.
 - **Generators** (Options → Generators): change a default's options or language, replace it with your own JavaScript, add code that runs before/after it, or add custom generators (`Shop/Coupon` nests in the context menu). Code is a function body that returns the value and gets `fakeData`, `faker` and `element`. A field named like a generator uses it.
 - **Fill on page load** (Options → Settings): fill pages matching a URL list (whitelist or blacklist, prefix with `*` or RegEx), optionally also fields added later.
-- **Backup** (Options → Backup): export generators, fields and settings as JSON; import by merging or overwriting.
+- **Datasets** (Options → Datasets): import CSV tables and read them in generator code with `fakeData.getDatasetValue('People', 'email')`; within one fill all columns come from the same row.
+- **Backup** (Options → Backup): export generators, fields, datasets and settings as JSON; import by merging or overwriting.
 
 ### Custom code: `fakeData`
 
-`getGeneratorValue(name)`, `getLastGeneratedValue(name)` (e.g. a confirm field), `getFakeValue(fieldName)`, `fillElement(el)`, `getGeneratorMatchForElement(el)`, `getUniqueSelector(el)`, `triggerInputChangeEvent(el, eventName?)`, `getFillSessionId()`, `getFillSessionType()` (single · form · page · multiple-fields · preview), `getCurrentGeneratorLabel()`. Code must return synchronously. On pages it runs in the extension's isolated world with `new Function`, which the page's CSP doesn't block; the options page's Test button (where eval is forbidden) runs it in the bundled [sval](https://github.com/Siubaak/sval) interpreter.
+`getGeneratorValue(name)`, `getLastGeneratedValue(name)` (e.g. a confirm field), `getFakeValue(fieldName)`, `fillElement(el)`, `getGeneratorMatchForElement(el)`, `getUniqueSelector(el)`, `triggerInputChangeEvent(el, eventName?)`, `getFillSessionId()`, `getFillSessionType()` (single · form · page · multiple-fields · preview), `getCurrentGeneratorLabel()`, `getDatasetValue(dataset, column)` (column by name or 0-based index). Code must return synchronously. On pages it runs in the extension's isolated world with `new Function`, which the page's CSP doesn't block; the options page's Test button (where eval is forbidden) runs it in the bundled [sval](https://github.com/Siubaak/sval) interpreter.
 
 ## Develop
 

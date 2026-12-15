@@ -18,7 +18,7 @@ describe('storage', () => {
 
   it('migrates v1 data and keeps rules', () => {
     const d = migrate({ version: 1, fields: { named: { a: { name: 'a', action: { kind: 'ignore' } } } }, settings: { locale: 'pl' } });
-    expect(d.version).toBe(3);
+    expect(d.version).toBe(4);
     expect(d.fields.named.a).toBeDefined();
     expect(d.fields.unnamed).toEqual([]);
     expect(d.settings.shortcuts).toHaveLength(10);

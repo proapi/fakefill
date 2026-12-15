@@ -48,7 +48,7 @@ function tester(app: App, id: string, draft: () => GeneratorsData): [HTMLButtonE
   const button = h('button', {
     class: 'secondary',
     onclick: () => {
-      const r = preview(id, draft(), app.data.settings.locale);
+      const r = preview(id, draft(), app.data.settings.locale, app.data.datasets);
       out.replaceChildren(
         r.value !== '' ? h('code', {}, r.value) : h('span', { class: 'note' }, '(empty)'),
         ...r.errors.map((e) => h('div', { class: 'error' }, e)),

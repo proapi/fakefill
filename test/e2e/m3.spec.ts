@@ -159,9 +159,26 @@ test('options: backup export and import', async ({ page }) => {
   });
   await page.locator('textarea[placeholder^="Paste"]').fill(exported);
   await page.getByRole('button', { name: 'Import' }).click();
-  await expect(page.locator('main')).toContainText('Imported: Generators, Fields, Settings.');
+  await expect(page.locator('main')).toContainText('Imported: Generators, Fields, Datasets, Settings.');
   expect(await page.evaluate(() => (window as any).__store.data.generators.custom.length)).toBe(1);
   await page.locator('textarea[placeholder^="Paste"]').fill('{"hello": 1}');
   await page.getByRole('button', { name: 'Import' }).click();
   await expect(page.locator('main')).toContainText('not a Fakefill backup');
+});
+
+test('options: add a dataset from CSV and use it in a generator', async ({ page }) => {
+  await openOptions(page);
+  await page.locator('[data-tab=datasets]').click();
+  await page.locator('main input[type=text]').fill('People');
+  await page.locator('main textarea').fill('first;email\nAnna;anna@example.com');
+  await page.getByRole('button', { name: 'Save dataset' }).click();
+  await expect(page.locator('main tbody tr').first()).toContainText('first, email');
+  await page.getByRole('button', { name: 'View' }).click();
+  await expect(page.locator('.editor-row code')).toHaveText("return fakeData.getDatasetValue('People', 'first');");
+  await page.locator('[data-tab=generators]').click();
+  await page.getByRole('button', { name: 'Add generator' }).click();
+  await page.locator('.editor-row input').first().fill('Mail');
+  await page.locator('.editor-row textarea').fill("return fakeData.getDatasetValue('People', 'email');");
+  await page.locator('.editor-row').getByRole('button', { name: 'Test' }).click();
+  await expect(page.locator('.editor-row .preview code')).toHaveText('anna@example.com');
 });

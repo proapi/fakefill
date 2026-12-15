@@ -1,6 +1,7 @@
 import type { Settings } from './storage';
 import type { Action, FieldRules, OptionAction, RulesUpdate, SelectorType, TextAction } from './rules';
 import type { GeneratorsData } from './generators-list';
+import type { Dataset } from './csv';
 
 export type FillScope = 'single' | 'form' | 'page' | 'selection';
 
@@ -15,6 +16,7 @@ export interface FillContext {
   /** The page URL rules are matched against; defaults to location.href. */
   href?: string;
   generators?: GeneratorsData;
+  datasets?: Dataset[];
 }
 
 /** What the popup and the Manage Field dialog show about a field. */

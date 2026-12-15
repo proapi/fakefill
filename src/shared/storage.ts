@@ -1,6 +1,7 @@
 import { api } from './api';
 import { emptyRules, type FieldRules } from './rules';
 import { emptyDefaultConfig, emptyGenerators, isDefaultGeneratorId, type GeneratorsData } from './generators-list';
+import type { Dataset } from './csv';
 
 export type Locale = 'en' | 'pl';
 
@@ -95,6 +96,8 @@ export interface Settings {
   /** Configurable keyboard shortcuts, handled by the content script. */
   shortcuts: Shortcut[];
   pageLoad: PageLoadSettings;
+  /** Developer option: also fire keydown/keyup around each text fill. */
+  keyEvents: boolean;
 }
 
 export interface StoredData {
@@ -103,9 +106,11 @@ export interface StoredData {
   generators: GeneratorsData;
   fields: FieldRules;
   settings: Settings;
+  /** CSV tables for fakeData.getDatasetValue(). */
+  datasets: Dataset[];
 }
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 export const STORAGE_KEY = 'data';
 
 export const emptyShortcut = (): Shortcut => ({ combo: null, action: 'fillField', generator: 'fullName' });
@@ -119,6 +124,7 @@ export const DEFAULT_SETTINGS: Settings = {
   contextMenu: true,
   shortcuts: Array.from({ length: SHORTCUT_SLOTS }, emptyShortcut),
   pageLoad: { enabled: false, monitor: true, mode: 'whitelist', urls: [] },
+  keyEvents: false,
 };
 
 function cloneSettings(s: Settings): Settings {
@@ -132,7 +138,7 @@ function cloneSettings(s: Settings): Settings {
 }
 
 export function defaultData(): StoredData {
-  return { version: SCHEMA_VERSION, generators: emptyGenerators(), fields: emptyRules(), settings: cloneSettings(DEFAULT_SETTINGS) };
+  return { version: SCHEMA_VERSION, generators: emptyGenerators(), fields: emptyRules(), settings: cloneSettings(DEFAULT_SETTINGS), datasets: [] };
 }
 
 /** Migrations keyed by the version they upgrade from. Add one per schema bump. */
@@ -141,7 +147,21 @@ const MIGRATIONS: Record<number, (data: any) => any> = {
   1: (d) => ({ ...d, version: 2 }),
   // v3: generators become { defaults, custom } (v2 always stored []); page-load settings.
   2: (d) => ({ ...d, version: 3, generators: Array.isArray(d.generators) ? emptyGenerators() : d.generators }),
+  // v4: datasets; keyEvents setting (default filled in).
+  3: (d) => ({ ...d, version: 4, datasets: [] }),
 };
+
+function normalizeDatasets(raw: unknown): Dataset[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((x: any) => x && typeof x.id === 'string' && typeof x.name === 'string' && Array.isArray(x.columns) && Array.isArray(x.rows))
+    .map((x: any) => ({
+      id: x.id,
+      name: x.name,
+      columns: x.columns.map(String),
+      rows: x.rows.filter(Array.isArray).map((r: unknown[]) => x.columns.map((_: unknown, i: number) => String(r[i] ?? ''))),
+    }));
+}
 
 function normalizeGenerators(raw: any): GeneratorsData {
   const out = emptyGenerators();
@@ -206,7 +226,9 @@ export function migrate(raw: unknown): StoredData {
       fillFormModifiers: { ...base.settings.fillFormModifiers, ...(s.fillFormModifiers ?? {}) },
       shortcuts: normalizeShortcuts(s.shortcuts),
       pageLoad: normalizePageLoad(s.pageLoad),
+      keyEvents: typeof s.keyEvents === 'boolean' ? s.keyEvents : base.settings.keyEvents,
     },
+    datasets: normalizeDatasets(d.datasets),
   };
 }
 

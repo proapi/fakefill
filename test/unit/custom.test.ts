@@ -104,7 +104,7 @@ describe('custom generators in fills', () => {
 describe('storage v3', () => {
   it('migrates v2 generators and adds page-load settings', () => {
     const d = migrate({ version: 2, generators: [], settings: { locale: 'pl' } });
-    expect(d.version).toBe(3);
+    expect(d.version).toBe(4);
     expect(d.generators).toEqual({ defaults: {}, custom: [] });
     expect(d.settings.locale).toBe('pl');
     expect(d.settings.pageLoad).toEqual({ enabled: false, monitor: true, mode: 'whitelist', urls: [] });
