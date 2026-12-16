@@ -40,6 +40,9 @@ Serve the fixtures with `npm run fixtures` (http://127.0.0.1:5179), build with `
 - [ ] Fill on page load with a whitelist entry `http://127.0.0.1`; dynamic.html also fills fields added later.
 - [ ] Backup: Download and Copy; Import merge and overwrite.
 
+## Interface language
+- [ ] Settings → Interface language: switching between English and Polski changes the options page, popup, Manage field dialog and context menu.
+
 ## Widgets
 - [ ] widgets-react.html (React Select, MUI Select, MUI Autocomplete), widgets-vue.html (Vuetify) and aria.html (Google Forms / Angular Material style) fill on form/page fill; every popup closes again.
 - [ ] Real Google Forms: a page fill picks radio, checkbox and dropdown answers.

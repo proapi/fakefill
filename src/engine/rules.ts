@@ -1,5 +1,6 @@
 /** Matching fields against stored rules, and building rules for a field. */
-import { findGeneratorByName, generatorLabel } from '../shared/generators-list';
+import { findGeneratorByName, generatorTitle } from '../shared/generators-list';
+import { t } from '../shared/i18n';
 import {
   emptyRules,
   namedKey,
@@ -148,7 +149,7 @@ export function fieldInfo(el: Element, rules: FieldRules = emptyRules(), href: s
     action: m?.action ?? null,
     ruleType: m?.type ?? null,
     ruleName: m?.type === 'named' ? m.rule.name : '',
-    auto: option ? 'Random' : generatorLabel((classify(el) ?? fallback(el)).generator),
+    auto: option ? t('Random') : generatorTitle((classify(el) ?? fallback(el)).generator),
     name: option ? null : preferredName(el),
     options: optionChoices(el),
     checkbox: isInput(el) && el.type === 'checkbox',

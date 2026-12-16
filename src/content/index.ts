@@ -222,6 +222,7 @@ function init(): void {
         rules: data.fields,
         href: location.href,
         generators: data.generators,
+        uiLanguage: data.settings.uiLanguage,
         onSave: async (update) => {
           await saveUpdate(update);
           if (update.add?.rule.action.kind !== 'ignore') e.fill('single', target, ctx());

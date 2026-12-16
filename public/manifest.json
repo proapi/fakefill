@@ -1,9 +1,10 @@
 {
   "manifest_version": 3,
+  "default_locale": "en",
   "name": "Fakefill",
   "short_name": "Fakefill",
-  "version": "0.5.0",
-  "description": "Fills inputs and forms with fake data. Cmd+double-click a field, Cmd+Shift+double-click for the whole form.",
+  "version": "0.6.0",
+  "description": "__MSG_description__",
   "icons": {
     "16": "icons/16.png",
     "32": "icons/32.png",
@@ -61,28 +62,28 @@
         "default": "Ctrl+Shift+1",
         "mac": "MacCtrl+Shift+1"
       },
-      "description": "Fill the focused field"
+      "description": "__MSG_command_fill_field__"
     },
     "fill-form": {
       "suggested_key": {
         "default": "Ctrl+Shift+2",
         "mac": "MacCtrl+Shift+2"
       },
-      "description": "Fill the focused field's form"
+      "description": "__MSG_command_fill_form__"
     },
     "fill-page": {
       "suggested_key": {
         "default": "Ctrl+Shift+3",
         "mac": "MacCtrl+Shift+3"
       },
-      "description": "Fill the entire page"
+      "description": "__MSG_command_fill_page__"
     },
     "manage-field": {
       "suggested_key": {
         "default": "Ctrl+Shift+4",
         "mac": "MacCtrl+Shift+4"
       },
-      "description": "Manage the focused field"
+      "description": "__MSG_command_manage_field__"
     }
   }
 }

@@ -1,5 +1,6 @@
 /** Field rules: what a field gets instead of automatic recognition. Pure data + helpers, no DOM. */
-import { generatorLabel } from './generators-list';
+import { generatorTitle } from './generators-list';
+import { t } from './i18n';
 
 /** For text-like fields. */
 export type TextAction = { kind: 'generator'; generator: string } | { kind: 'static'; text: string } | { kind: 'ignore' };
@@ -120,13 +121,13 @@ export function isValidRegex(s: string): boolean {
 }
 
 export function describeAction(a: Action | null): string {
-  if (!a) return 'Automatic';
+  if (!a) return t('Automatic');
   switch (a.kind) {
-    case 'generator': return generatorLabel(a.generator);
-    case 'static': return 'Static text “' + a.text + '”';
-    case 'ignore': return 'Ignore field';
-    case 'random': return 'Random option';
-    case 'value': return 'Option “' + a.value + '”';
-    case 'checked': return a.checked ? 'Checked' : 'Unchecked';
+    case 'generator': return generatorTitle(a.generator);
+    case 'static': return t('Static text “{text}”', { text: a.text });
+    case 'ignore': return t('Ignore field');
+    case 'random': return t('Random option');
+    case 'value': return t('Option “{value}”', { value: a.value });
+    case 'checked': return a.checked ? t('Checked') : t('Unchecked');
   }
 }

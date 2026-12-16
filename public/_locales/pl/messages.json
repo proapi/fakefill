@@ -1,0 +1,21 @@
+{
+  "ui_language": {
+    "message": "pl",
+    "description": "Read by src/shared/i18n.ts"
+  },
+  "description": {
+    "message": "Wypełnia pola i formularze przykładowymi danymi. Cmd+dwukrotne kliknięcie wypełnia pole, Cmd+Shift+dwukrotne kliknięcie cały formularz."
+  },
+  "command_fill_field": {
+    "message": "Wypełnij aktywne pole"
+  },
+  "command_fill_form": {
+    "message": "Wypełnij formularz aktywnego pola"
+  },
+  "command_fill_page": {
+    "message": "Wypełnij całą stronę"
+  },
+  "command_manage_field": {
+    "message": "Zarządzaj aktywnym polem"
+  }
+}

@@ -75,6 +75,12 @@
           "name": "Resources",
           "children": [
             {
+              "path": "../../../dist/_locales",
+              "target-membership": [
+                "Fakefill Extension (iOS)/resources",
+                "Fakefill Extension (macOS)/resources",
+              ],
+            }, {
               "path": "../../../dist/popup.js",
               "target-membership": [
                 "Fakefill Extension (iOS)/resources",

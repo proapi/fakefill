@@ -1,5 +1,6 @@
 import { api } from '../shared/api';
 import { generatorChoices, setCustomGenerators } from '../shared/generators-list';
+import { setUiLanguage, t, translatePage } from '../shared/i18n';
 import { loadData } from '../shared/storage';
 import { describeAction, type Action } from '../shared/rules';
 import { callContent, fillInFrames, focusedFrame, frameStates, injectEngine, pageFrames, undoFrame, type FrameState } from '../shared/tabs';
@@ -30,11 +31,11 @@ function bind(id: string, action: () => Promise<unknown>): void {
 
 function ruleText(info: FieldInfo): string {
   switch (info.ruleType) {
-    case 'named': return 'Rule for fields named “' + info.ruleName + '”: ' + describeAction(info.action);
-    case 'unnamed': return 'Rule for this field on this page: ' + describeAction(info.action);
-    case 'option': return 'Rule: ' + describeAction(info.action);
-    case 'generator-name': return 'Matched by name: ' + describeAction(info.action);
-    default: return 'Automatic: ' + info.auto;
+    case 'named': return t('Rule for fields named “{name}”: {action}', { name: info.ruleName, action: describeAction(info.action) });
+    case 'unnamed': return t('Rule for this field on this page: {action}', { action: describeAction(info.action) });
+    case 'option': return t('Rule: {action}', { action: describeAction(info.action) });
+    case 'generator-name': return t('Matched by name: {action}', { action: describeAction(info.action) });
+    default: return t('Automatic: {auto}', { auto: info.auto });
   }
 }
 
@@ -47,11 +48,11 @@ function showPicker(tabId: number, frame: FrameState, info: FieldInfo): void {
   const staticRow = byId('static-row');
   const staticText = byId<HTMLInputElement>('static-text');
   picker.hidden = false;
-  picker.append(new Option('Automatic (' + info.auto + ')', ''));
+  picker.append(new Option(t('Automatic ({auto})', { auto: info.auto }), ''));
   const group = document.createElement('optgroup');
-  group.label = 'Generators';
+  group.label = t('Generators');
   for (const g of generatorChoices()) group.append(new Option(g.label, 'g:' + g.id));
-  picker.append(group, new Option('Static text…', 'static'), new Option('Ignore field', 'ignore'));
+  picker.append(group, new Option(t('Static text…'), 'static'), new Option(t('Ignore field'), 'ignore'));
   const a = info.ruleType === 'generator-name' ? null : info.action;
   picker.value = !a ? '' : a.kind === 'generator' ? 'g:' + a.generator : a.kind;
   if (a?.kind === 'static') {
@@ -79,19 +80,22 @@ async function main(): Promise<void> {
     window.close();
   });
 
-  setCustomGenerators((await loadData()).generators.custom);
+  const data = await loadData();
+  setUiLanguage(data.settings.uiLanguage);
+  translatePage();
+  setCustomGenerators(data.generators.custom);
   const [tab] = await api.tabs.query({ active: true, currentWindow: true });
   const tabId = tab?.id;
-  if (tabId == null) return showMessage('No active tab.');
+  if (tabId == null) return showMessage(t('No active tab.'));
 
   let frames: FrameState[];
   try {
     frames = await frameStates(tabId);
   } catch {
-    return showMessage("Fakefill can't access this page. Allow it in Safari → Settings → Extensions, or open a regular web page.");
+    return showMessage(t('Fakefill can’t access this page. Allow it in Safari → Settings → Extensions, or open a regular web page.'));
   }
   if (!frames.length) {
-    return showMessage('Fakefill is not running on this page yet. Reload the page, or allow Fakefill on this website.');
+    return showMessage(t('Fakefill is not running on this page yet. Reload the page, or allow Fakefill on this website.'));
   }
 
   const focused = focusedFrame(frames);

@@ -2,6 +2,7 @@ import { api } from './api';
 import { emptyRules, type FieldRules } from './rules';
 import { emptyDefaultConfig, emptyGenerators, isDefaultGeneratorId, type GeneratorsData } from './generators-list';
 import type { Dataset } from './csv';
+import type { UiLanguage } from './i18n';
 
 export type Locale = 'en' | 'pl';
 
@@ -82,6 +83,9 @@ export function pageLoadApplies(p: PageLoadSettings, href: string): boolean {
 }
 
 export interface Settings {
+  /** Language of Fakefill's own interface. */
+  uiLanguage: UiLanguage;
+  /** Language of the generated data. */
   locale: Locale;
   /** Modifiers held during a double-click that fill one field. */
   fillFieldModifiers: Modifiers;
@@ -116,6 +120,7 @@ export const STORAGE_KEY = 'data';
 export const emptyShortcut = (): Shortcut => ({ combo: null, action: 'fillField', generator: 'fullName' });
 
 export const DEFAULT_SETTINGS: Settings = {
+  uiLanguage: 'auto',
   locale: 'en',
   fillFieldModifiers: { meta: true, ctrl: false, alt: false, shift: false },
   fillFormModifiers: { meta: true, ctrl: false, alt: false, shift: true },
@@ -226,6 +231,7 @@ export function migrate(raw: unknown): StoredData {
       fillFormModifiers: { ...base.settings.fillFormModifiers, ...(s.fillFormModifiers ?? {}) },
       shortcuts: normalizeShortcuts(s.shortcuts),
       pageLoad: normalizePageLoad(s.pageLoad),
+      uiLanguage: s.uiLanguage === 'en' || s.uiLanguage === 'pl' ? s.uiLanguage : 'auto',
       keyEvents: typeof s.keyEvents === 'boolean' ? s.keyEvents : base.settings.keyEvents,
     },
     datasets: normalizeDatasets(d.datasets),

@@ -1,15 +1,18 @@
 /** Options page → Backup tab. */
 import { exportBackup, importBackup, SECTIONS, type Section } from '../shared/backup';
 import { saveData } from '../shared/storage';
+import { t, type Text } from '../shared/i18n';
 import type { App } from './app';
 import { h } from './ui';
 
-const LABELS: Record<Section, string> = { generators: 'Generators', fields: 'Fields', datasets: 'Datasets', settings: 'Settings' };
+const LABELS: Record<Section, Text> = { generators: 'Generators', fields: 'Fields', datasets: 'Datasets', settings: 'Settings' };
+
+const names = (list: Section[]) => list.map((s) => t(LABELS[s])).join(', ');
 
 function sectionBoxes(): { el: HTMLElement; read(): Section[] } {
   const boxes = SECTIONS.map((s) => [s, h('input', { type: 'checkbox', checked: true })] as const);
   return {
-    el: h('div', { class: 'mods' }, ...boxes.map(([s, b]) => h('label', {}, b, ' ' + LABELS[s]))),
+    el: h('div', { class: 'mods' }, ...boxes.map(([s, b]) => h('label', {}, b, ' ' + t(LABELS[s])))),
     read: () => boxes.filter(([, b]) => b.checked).map(([s]) => s),
   };
 }
@@ -28,13 +31,13 @@ const state = { exported: '', exportNote: '', input: '', note: '', noteClass: ''
 
 export function renderBackup(app: App): HTMLElement {
   const exp = sectionBoxes();
-  const output = h('textarea', { class: 'code', rows: 8, readOnly: true, placeholder: 'The exported JSON appears here.', value: state.exported });
+  const output = h('textarea', { class: 'code', rows: 8, readOnly: true, placeholder: t('The exported JSON appears here.'), value: state.exported });
   const expMsg = h('p', { class: 'note' }, state.exportNote);
   const setExpMsg = (t: string) => (expMsg.textContent = state.exportNote = t);
   const json = () => {
     const sections = exp.read();
     if (!sections.length) {
-      setExpMsg('Choose at least one section.');
+      setExpMsg(t('Choose at least one section.'));
       return null;
     }
     const text = JSON.stringify(exportBackup(app.data, sections), null, 2);
@@ -44,7 +47,7 @@ export function renderBackup(app: App): HTMLElement {
   };
 
   const imp = sectionBoxes();
-  const input = h('textarea', { class: 'code', rows: 8, placeholder: 'Paste a backup here, or choose a file.', value: state.input });
+  const input = h('textarea', { class: 'code', rows: 8, placeholder: t('Paste a backup here, or choose a file.'), value: state.input });
   input.addEventListener('input', () => (state.input = input.value));
   const file = h('input', { type: 'file', accept: 'application/json,.json' });
   file.addEventListener('change', async () => {
@@ -63,15 +66,15 @@ export function renderBackup(app: App): HTMLElement {
 
   const doImport = async () => {
     const sections = imp.read();
-    if (!sections.length) return note('Choose at least one section.');
-    if (!input.value.trim()) return note('Paste a backup or choose a file first.');
+    if (!sections.length) return note(t('Choose at least one section.'));
+    if (!input.value.trim()) return note(t('Paste a backup or choose a file first.'));
     try {
       const mode = overwrite.checked ? 'overwrite' : 'merge';
       const r = importBackup(app.data, input.value, sections, mode);
-      if (!r.imported.length) return note('The file has none of the chosen sections.');
-      if (mode === 'overwrite' && !confirm('Replace your ' + r.imported.map((s) => LABELS[s].toLowerCase()).join(', ') + ' with the backup?')) return;
-      note('Imported: ' + r.imported.map((s) => LABELS[s]).join(', ') + '.' +
-        (r.missing.length ? ' Not in the file: ' + r.missing.map((s) => LABELS[s]).join(', ') + '.' : ''), 'note');
+      if (!r.imported.length) return note(t('The file has none of the chosen sections.'));
+      if (mode === 'overwrite' && !confirm(t('Replace these sections with the backup: {sections}?', { sections: names(r.imported) }))) return;
+      note(t('Imported: {sections}.', { sections: names(r.imported) }) +
+        (r.missing.length ? ' ' + t('Not in the file: {sections}.', { sections: names(r.missing) }) : ''), 'note');
       await saveData(r.data);
       await app.save(() => {});
     } catch (e) {
@@ -80,7 +83,7 @@ export function renderBackup(app: App): HTMLElement {
   };
 
   return h('div', {},
-    h('h2', {}, 'Export'),
+    h('h2', {}, t('Export')),
     exp.el,
     h('div', { class: 'buttons' },
       h('button', {
@@ -88,7 +91,7 @@ export function renderBackup(app: App): HTMLElement {
           const text = json();
           if (text) download('fakefill-backup-' + new Date().toISOString().slice(0, 10) + '.json', text);
         },
-      }, 'Download'),
+      }, t('Download')),
       h('button', {
         class: 'secondary',
         onclick: async () => {
@@ -96,25 +99,25 @@ export function renderBackup(app: App): HTMLElement {
           if (!text) return;
           try {
             await navigator.clipboard.writeText(text);
-            setExpMsg('Copied to the clipboard.');
+            setExpMsg(t('Copied to the clipboard.'));
           } catch {
             output.select();
-            setExpMsg('Select the text below and copy it.');
+            setExpMsg(t('Select the text below and copy it.'));
           }
         },
-      }, 'Copy')),
+      }, t('Copy'))),
     expMsg,
     output,
-    h('h2', {}, 'Import'),
+    h('h2', {}, t('Import')),
     imp.el,
     h('div', { class: 'mods' },
-      h('label', {}, merge, ' Merge: add to what you have; entries with the same name or id are replaced'),
+      h('label', {}, merge, ' ', t('Merge: add to what you have; entries with the same name or id are replaced')),
     ),
-    h('div', { class: 'mods' }, h('label', {}, overwrite, ' Overwrite: replace the chosen sections')),
-    h('p', { class: 'note' }, 'Settings are always replaced by the file’s settings.'),
+    h('div', { class: 'mods' }, h('label', {}, overwrite, ' ', t('Overwrite: replace the chosen sections'))),
+    h('p', { class: 'note' }, t('Settings are always replaced by the file’s settings.')),
     file,
     input,
-    h('div', { class: 'buttons' }, h('button', { onclick: doImport }, 'Import')),
+    h('div', { class: 'buttons' }, h('button', { onclick: doImport }, t('Import'))),
     impMsg,
   );
 }

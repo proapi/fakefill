@@ -15,6 +15,7 @@ import { widgetsIdle } from './widgets';
 import { DEFAULT_SETTINGS } from '../shared/storage';
 import { emptyRules, namedKey, type Action } from '../shared/rules';
 import { emptyGenerators, generatorLabel, resolveGenerator, setCustomGenerators } from '../shared/generators-list';
+import { setUiLanguage } from '../shared/i18n';
 import type { FakefillEngine, FillContext, FillScope } from '../shared/types';
 
 function createEngine(): FakefillEngine {
@@ -24,6 +25,7 @@ function createEngine(): FakefillEngine {
 
   function newSession(type: SessionType, ctx: FillContext, fctx: FillCtx): FillSession {
     const s = settingsOf(ctx);
+    setUiLanguage(s.uiLanguage);
     const gens = ctx.generators ?? emptyGenerators();
     setCustomGenerators(gens.custom);
     const session: FillSession = new FillSession(type, fakerFor(s.locale), undefined, gens, {
@@ -63,7 +65,7 @@ function createEngine(): FakefillEngine {
   const scoped = (scope: FillScope, target: Element | null, ctx: FillContext) => fieldsForScope(scope, target, settingsOf(ctx));
 
   return {
-    version: 4,
+    version: 5,
     idle: () => widgetsIdle().then(() => undefined),
     fill: (scope, target, ctx = {}) => run(scope, scoped(scope, target, ctx), ctx),
     fillFields: (fields, ctx = {}) => {
@@ -76,6 +78,7 @@ function createEngine(): FakefillEngine {
     },
     fillWith: (target, action, ctx = {}) => run('single', scoped('single', target, ctx), ctx, action),
     fieldInfo: (target, ctx = {}) => {
+      setUiLanguage(ctx.settings?.uiLanguage);
       setCustomGenerators(ctx.generators?.custom);
       return fieldInfo(target, ctx.rules ?? emptyRules(), hrefOf(ctx));
     },
@@ -93,4 +96,4 @@ function createEngine(): FakefillEngine {
 }
 
 // A newer engine replaces an older one left in the frame by a previous version of the extension.
-if (!globalThis.__fakefill || globalThis.__fakefill.version < 4) globalThis.__fakefill = createEngine();
+if (!globalThis.__fakefill || globalThis.__fakefill.version < 5) globalThis.__fakefill = createEngine();

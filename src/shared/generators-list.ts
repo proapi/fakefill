@@ -2,6 +2,7 @@
  * Generator definitions shared by every bundle: the 20 defaults, their options, the user's
  * overrides and custom generators. Faker-free, so the popup, options page and background can use it.
  */
+import { tr } from './i18n';
 import type { Locale } from './storage';
 
 /** The 20 default generators, in UI order. */
@@ -123,15 +124,22 @@ export function setCustomGenerators(list: CustomGenerator[] | undefined): void {
 
 export const customGenerator = (id: string): CustomGenerator | undefined => registry.find((g) => g.id === id);
 
-/** Defaults first, then custom generators in the user's order. */
+/** Defaults first, then custom generators in the user's order. Labels are in the interface language. */
 export function generatorChoices(): { id: string; label: string }[] {
-  return [...DEFAULT_GENERATORS.map((g) => ({ id: g.id as string, label: g.label as string })), ...registry.map((g) => ({ id: g.id, label: g.name }))];
+  return [...DEFAULT_GENERATORS.map((g) => ({ id: g.id as string, label: tr(g.label) })), ...registry.map((g) => ({ id: g.id, label: g.name }))];
 }
 
 const INTERNAL_LABELS: Record<string, string> = { url: 'URL', color: 'Color' };
 
+/** The generator's English label or custom name: stable, so generator code can rely on it. */
 export function generatorLabel(id: string): string {
   return DEFAULT_GENERATORS.find((g) => g.id === id)?.label ?? customGenerator(id)?.name ?? INTERNAL_LABELS[id] ?? id;
+}
+
+/** The same in the interface language, for showing. */
+export function generatorTitle(id: string): string {
+  const c = customGenerator(id);
+  return c ? c.name : tr(generatorLabel(id));
 }
 
 const compact = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -152,5 +160,9 @@ export function findGeneratorByName(name: string): string | null {
 /** An id, label or name of an existing generator, resolved to its id. */
 export function resolveGenerator(nameOrId: string): string | null {
   if (isDefaultGeneratorId(nameOrId) || customGenerator(nameOrId) || nameOrId in INTERNAL_LABELS) return nameOrId;
-  return findGeneratorByName(nameOrId);
+  const byName = findGeneratorByName(nameOrId);
+  if (byName) return byName;
+  // Generator code may also use the label the interface shows ("Hasło").
+  const k = nameOrId.trim().toLowerCase();
+  return DEFAULT_GENERATORS.find((g) => tr(g.label).toLowerCase() === k)?.id ?? null;
 }

@@ -1,0 +1,21 @@
+{
+  "ui_language": {
+    "message": "en",
+    "description": "Read by src/shared/i18n.ts"
+  },
+  "description": {
+    "message": "Fills inputs and forms with fake data. Cmd+double-click a field, Cmd+Shift+double-click for the whole form."
+  },
+  "command_fill_field": {
+    "message": "Fill the focused field"
+  },
+  "command_fill_form": {
+    "message": "Fill the focused field's form"
+  },
+  "command_fill_page": {
+    "message": "Fill the entire page"
+  },
+  "command_manage_field": {
+    "message": "Manage the focused field"
+  }
+}

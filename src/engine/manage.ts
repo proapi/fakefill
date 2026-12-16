@@ -11,6 +11,7 @@ import {
   type SelectorType,
   type TextAction,
 } from '../shared/rules';
+import { setUiLanguage, t, type Text } from '../shared/i18n';
 import type { ManageOptions } from '../shared/types';
 import { OWN_UI_TAG } from './collect';
 import { fieldInfo, findRule, newLocator, refOf } from './rules';
@@ -19,6 +20,9 @@ import { isHTMLElement } from './realm';
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+/** A translated text for the HTML below. */
+const T = (text: Text) => esc(t(text));
 
 const STYLE = [
   ':host { all: initial; }',
@@ -59,6 +63,7 @@ function actionKey(a: Action | null): string {
 }
 
 export function openManageDialog(target: Element, opts: ManageOptions): HTMLElement {
+  setUiLanguage(opts.uiLanguage);
   document.querySelector(OWN_UI_TAG)?.remove();
   const info = fieldInfo(target, opts.rules, opts.href);
   const existing = findRule(target, opts.rules, opts.href);
@@ -69,15 +74,15 @@ export function openManageDialog(target: Element, opts: ManageOptions): HTMLElem
   let actionOptions: string;
   if (isOption) {
     actionOptions =
-      '<option value="">Automatic (random)</option><option value="ignore">Ignore field</option>' +
+      '<option value="">' + T('Automatic (random)') + '</option><option value="ignore">' + T('Ignore field') + '</option>' +
       (info.checkbox
-        ? '<option value="checked">Checked</option><option value="unchecked">Unchecked</option>'
-        : '<option value="value">Specific option</option>');
+        ? '<option value="checked">' + T('Checked') + '</option><option value="unchecked">' + T('Unchecked') + '</option>'
+        : '<option value="value">' + T('Specific option') + '</option>');
   } else {
     actionOptions =
-      '<option value="">Automatic (' + esc(info.auto) + ')</option><optgroup label="Generators">' +
+      '<option value="">' + esc(t('Automatic ({auto})', { auto: info.auto })) + '</option><optgroup label="' + T('Generators') + '">' +
       generatorChoices().map((g) => '<option value="g:' + esc(g.id) + '">' + esc(g.label) + '</option>').join('') +
-      '</optgroup><option value="static">Static text</option><option value="ignore">Ignore field</option>';
+      '</optgroup><option value="static">' + T('Static text') + '</option><option value="ignore">' + T('Ignore field') + '</option>';
   }
   const choices = info.options.map((o) => '<option value="' + esc(o.value) + '">' + esc(o.label) + '</option>').join('');
 
@@ -87,29 +92,29 @@ export function openManageDialog(target: Element, opts: ManageOptions): HTMLElem
   root.innerHTML =
     '<style>' + STYLE + '</style>' +
     '<div class="backdrop"></div>' +
-    '<div class="dialog" role="dialog" aria-modal="true" aria-label="Manage field">' +
-    '<h2>Manage field</h2>' +
+    '<div class="dialog" role="dialog" aria-modal="true" aria-label="' + T('Manage field') + '">' +
+    '<h2>' + T('Manage field') + '</h2>' +
     '<p class="desc">' + esc(info.description) + '</p>' +
-    '<label class="block">Value <select id="action">' + actionOptions + '</select></label>' +
-    '<label class="block" id="static-row">Text <input id="static" autocomplete="off"></label>' +
-    '<label class="block" id="choice-row">Option <select id="choice">' + choices + '</select></label>' +
-    '<fieldset id="target"><legend>Apply to</legend>' +
-    '<label><input type="radio" name="target" value="named"> Every field named “' + esc(info.name ?? '') + '” (any site)</label>' +
-    '<label><input type="radio" name="target" value="unnamed"> This field, on pages matching the URL below</label>' +
+    '<label class="block">' + T('Value') + ' <select id="action">' + actionOptions + '</select></label>' +
+    '<label class="block" id="static-row">' + T('Text') + ' <input id="static" autocomplete="off"></label>' +
+    '<label class="block" id="choice-row">' + T('Option') + ' <select id="choice">' + choices + '</select></label>' +
+    '<fieldset id="target"><legend>' + T('Apply to') + '</legend>' +
+    '<label><input type="radio" name="target" value="named"> ' + esc(t('Every field named “{name}” (any site)', { name: info.name ?? '' })) + '</label>' +
+    '<label><input type="radio" name="target" value="unnamed"> ' + T('This field, on pages matching the URL below') + '</label>' +
     '</fieldset>' +
     '<div id="locator">' +
-    '<label class="block">Page URL <input id="url" autocomplete="off"></label>' +
-    '<label><input type="checkbox" id="regex"> URL is a regular expression (matched against the full URL)</label>' +
+    '<label class="block">' + T('Page URL') + ' <input id="url" autocomplete="off"></label>' +
+    '<label><input type="checkbox" id="regex"> ' + T('URL is a regular expression (matched against the full URL)') + '</label>' +
     '<p class="note" id="url-result"></p>' +
-    '<label class="block">Selector <input id="selector" autocomplete="off" spellcheck="false"></label>' +
+    '<label class="block">' + T('Selector') + ' <input id="selector" autocomplete="off" spellcheck="false"></label>' +
     '<div class="row"><select id="stype"><option value="css">CSS</option><option value="xpath">XPath</option></select>' +
-    '<button type="button" class="secondary" id="validate">Validate</button>' +
-    '<label class="row">Priority <input type="number" id="priority" step="1" style="width:5em"></label></div>' +
+    '<button type="button" class="secondary" id="validate">' + T('Validate') + '</button>' +
+    '<label class="row">' + T('Priority') + ' <input type="number" id="priority" step="1" style="width:5em"></label></div>' +
     '<p class="note" id="validate-result"></p>' +
     '</div>' +
     '<p class="error" id="error" hidden></p>' +
-    '<div class="buttons"><button type="button" class="secondary" id="remove">Remove rule</button><span class="spacer"></span>' +
-    '<button type="button" class="secondary" id="cancel">Cancel</button><button type="button" id="save">Save</button></div>' +
+    '<div class="buttons"><button type="button" class="secondary" id="remove">' + T('Remove rule') + '</button><span class="spacer"></span>' +
+    '<button type="button" class="secondary" id="cancel">' + T('Cancel') + '</button><button type="button" id="save">' + T('Save') + '</button></div>' +
     '</div>';
 
   const $ = <T extends HTMLElement>(id: string) => root.getElementById(id) as T;
@@ -139,16 +144,18 @@ export function openManageDialog(target: Element, opts: ManageOptions): HTMLElem
 
   const checkUrl = () => {
     const r = $('url-result');
-    if (regex.checked && !isValidRegex(url.value)) r.textContent = 'Invalid regular expression.';
-    else r.textContent = urlMatches({ url: url.value.trim(), urlRegex: regex.checked }, opts.href) ? 'Matches this page.' : 'Does not match this page.';
+    if (regex.checked && !isValidRegex(url.value)) r.textContent = t('Invalid regular expression.');
+    else r.textContent = urlMatches({ url: url.value.trim(), urlRegex: regex.checked }, opts.href) ? t('Matches this page.') : t('Does not match this page.');
   };
   const validate = () => {
     const n = countMatches(selector.value.trim(), stype.value as SelectorType, target.ownerDocument);
     const r = $('validate-result');
-    if (n < 0) r.textContent = 'Invalid selector.';
+    if (n < 0) r.textContent = t('Invalid selector.');
     else {
       const self = matchesSelector(target, selector.value.trim(), stype.value as SelectorType);
-      r.textContent = 'Matches ' + n + ' element' + (n === 1 ? '' : 's') + (self ? ', including this field.' : ', but not this field.');
+      r.textContent =
+        n === 1 ? t(self ? 'Matches 1 element, including this field.' : 'Matches 1 element, but not this field.')
+        : t(self ? 'Matches {n} elements, including this field.' : 'Matches {n} elements, but not this field.', { n });
     }
   };
   const sync = () => {
@@ -198,9 +205,9 @@ export function openManageDialog(target: Element, opts: ManageOptions): HTMLElem
     if (useLocator) {
       const sel = selector.value.trim();
       const problem =
-        countMatches(sel, stype.value as SelectorType, target.ownerDocument) < 0 ? 'The selector is invalid.'
-        : regex.checked && !isValidRegex(url.value) ? 'The URL regular expression is invalid.'
-        : !url.value.trim() ? 'Enter a page URL.'
+        countMatches(sel, stype.value as SelectorType, target.ownerDocument) < 0 ? t('The selector is invalid.')
+        : regex.checked && !isValidRegex(url.value) ? t('The URL regular expression is invalid.')
+        : !url.value.trim() ? t('Enter a page URL.')
         : '';
       if (problem) {
         error.textContent = problem;

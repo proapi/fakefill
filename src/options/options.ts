@@ -1,5 +1,6 @@
 import { api } from '../shared/api';
 import { generatorChoices, setCustomGenerators } from '../shared/generators-list';
+import { setUiLanguage, t, translatePage, type Text, type UiLanguage } from '../shared/i18n';
 import type { App } from './app';
 import { renderBackup } from './backup';
 import { renderDatasets } from './datasets';
@@ -39,7 +40,7 @@ const content = document.getElementById('content')!;
 let data: StoredData;
 type Tab = 'generators' | 'fields' | 'datasets' | 'settings' | 'backup';
 const TABS: Tab[] = ['generators', 'fields', 'datasets', 'settings', 'backup'];
-let tab: Tab = TABS.find((t) => '#' + t === location.hash) ?? 'fields';
+let tab: Tab = TABS.find((x) => '#' + x === location.hash) ?? 'fields';
 /** Row being edited ("named:<key>", "unnamed:<id>", "option:<id>"); re-renders keep it open. */
 let editing: string | null = null;
 
@@ -61,10 +62,10 @@ function textActionEditor(a: TextAction) {
   const sel = h('select', {});
   const choices = generatorChoices();
   for (const g of choices) sel.append(new Option(g.label, 'g:' + g.id));
-  if (a.kind === 'generator' && !choices.some((g) => g.id === a.generator)) sel.append(new Option(a.generator + ' (missing)', 'g:' + a.generator));
-  sel.append(new Option('Static text', 'static'), new Option('Ignore field', 'ignore'));
+  if (a.kind === 'generator' && !choices.some((g) => g.id === a.generator)) sel.append(new Option(t('{id} (missing)', { id: a.generator }), 'g:' + a.generator));
+  sel.append(new Option(t('Static text'), 'static'), new Option(t('Ignore field'), 'ignore'));
   sel.value = a.kind === 'generator' ? 'g:' + a.generator : a.kind;
-  const text = h('input', { value: a.kind === 'static' ? a.text : '', placeholder: 'Text' });
+  const text = h('input', { value: a.kind === 'static' ? a.text : '', placeholder: t('Text') });
   const sync = () => (text.hidden = sel.value !== 'static');
   sel.addEventListener('change', sync);
   sync();
@@ -81,14 +82,14 @@ function textActionEditor(a: TextAction) {
 function optionActionEditor(a: OptionAction) {
   const sel = h('select', {});
   sel.append(
-    new Option('Random option', 'random'),
-    new Option('Ignore field', 'ignore'),
-    new Option('Specific option value', 'value'),
-    new Option('Checked', 'checked'),
-    new Option('Unchecked', 'unchecked'),
+    new Option(t('Random option'), 'random'),
+    new Option(t('Ignore field'), 'ignore'),
+    new Option(t('Specific option value'), 'value'),
+    new Option(t('Checked'), 'checked'),
+    new Option(t('Unchecked'), 'unchecked'),
   );
   sel.value = a.kind === 'checked' ? (a.checked ? 'checked' : 'unchecked') : a.kind;
-  const value = h('input', { value: a.kind === 'value' ? a.value : '', placeholder: 'Option value' });
+  const value = h('input', { value: a.kind === 'value' ? a.value : '', placeholder: t('Option value') });
   const sync = () => (value.hidden = sel.value !== 'value');
   sel.addEventListener('change', sync);
   sync();
@@ -108,14 +109,14 @@ function optionActionEditor(a: OptionAction) {
 
 function actionButtons(onEdit: () => void, onDelete: () => void): HTMLTableCellElement {
   return h('td', { class: 'actions' },
-    h('button', { class: 'secondary', onclick: onEdit }, 'Edit'),
-    h('button', { class: 'secondary', onclick: onDelete }, 'Delete'));
+    h('button', { class: 'secondary', onclick: onEdit }, t('Edit')),
+    h('button', { class: 'secondary', onclick: onDelete }, t('Delete')));
 }
 
 function editButtons(onSave: () => void, error: HTMLElement): HTMLTableCellElement {
   return h('td', { class: 'actions' },
-    h('button', { onclick: onSave }, 'Save'),
-    h('button', { class: 'secondary', onclick: () => ((editing = null), render()) }, 'Cancel'),
+    h('button', { onclick: onSave }, t('Save')),
+    h('button', { class: 'secondary', onclick: () => ((editing = null), render()) }, t('Cancel')),
     error);
 }
 
@@ -135,7 +136,7 @@ function namedRow(key: string, r: NamedRule): HTMLTableRowElement {
     h('td', {}, action.el),
     editButtons(() => {
       const n = name.value.trim();
-      if (!n) return void (error.textContent = 'Enter a name.');
+      if (!n) return void (error.textContent = t('Enter a name.'));
       editing = null;
       void save((d) => {
         delete d.fields.named[key];
@@ -145,13 +146,13 @@ function namedRow(key: string, r: NamedRule): HTMLTableRowElement {
 }
 
 function selectorProblem(selector: string, type: SelectorType): string {
-  if (!selector.trim()) return 'Enter a selector.';
+  if (!selector.trim()) return t('Enter a selector.');
   try {
     if (type === 'xpath') document.evaluate(selector, document, null, 7, null);
     else selector.split(' >> ').forEach((s) => document.querySelector(s));
     return '';
   } catch {
-    return 'The selector is invalid.';
+    return t('The selector is invalid.');
   }
 }
 
@@ -185,8 +186,8 @@ function locatorRow<T extends UnnamedRule | OptionRule>(list: 'unnamed' | 'optio
     h('td', {}, (textEditor ?? optionEditor)!.el),
     editButtons(() => {
       const problem =
-        !url.value.trim() ? 'Enter a URL.'
-        : regex.checked && !isValidRegex(url.value) ? 'Invalid regular expression.'
+        !url.value.trim() ? t('Enter a URL.')
+        : regex.checked && !isValidRegex(url.value) ? t('Invalid regular expression.')
         : selectorProblem(selector.value, stype.value as SelectorType);
       if (problem) return void (error.textContent = problem);
       const loc: Locator = {
@@ -212,21 +213,20 @@ function renderFields(f: FieldRules): HTMLElement {
   const total = named.length + f.unnamed.length + f.option.length;
   return h('div', {},
     h('p', { class: 'note' },
-      'Rules are created on the page: right-click a field → Fakefill → pick a generator, or choose “Manage field…”. ' +
-      'For a field, unnamed rules (page URL + selector) are checked first, by priority, then named rules, then automatic recognition.'),
-    h('h2', {}, 'Named fields'),
-    h('p', { class: 'note' }, 'Match any field whose name or id equals the rule name, on every site.'),
-    named.length ? table(['Name', 'Value', ''], named.map(([k, r]) => namedRow(k, r))) : empty('No named rules.'),
-    h('h2', {}, 'Unnamed fields'),
-    f.unnamed.length ? table(['Page URL', 'Selector', 'Priority', 'Value', ''], byPriority(f.unnamed).map((r) => locatorRow('unnamed', r))) : empty('No unnamed rules.'),
-    h('h2', {}, 'Option fields'),
-    h('p', { class: 'note' }, 'Selects, radio groups and checkboxes.'),
-    f.option.length ? table(['Page URL', 'Selector', 'Priority', 'Value', ''], byPriority(f.option).map((r) => locatorRow('option', r))) : empty('No option rules.'),
+      t('Rules are created on the page: right-click a field → Fakefill → pick a generator, or choose “Manage field…”. For a field, unnamed rules (page URL + selector) are checked first, by priority, then named rules, then automatic recognition.')),
+    h('h2', {}, t('Named fields')),
+    h('p', { class: 'note' }, t('Match any field whose name or id equals the rule name, on every site.')),
+    named.length ? table([t('Name'), t('Value'), ''], named.map(([k, r]) => namedRow(k, r))) : empty(t('No named rules.')),
+    h('h2', {}, t('Unnamed fields')),
+    f.unnamed.length ? table([t('Page URL'), t('Selector'), t('Priority'), t('Value'), ''], byPriority(f.unnamed).map((r) => locatorRow('unnamed', r))) : empty(t('No unnamed rules.')),
+    h('h2', {}, t('Option fields')),
+    h('p', { class: 'note' }, t('Selects, radio groups and checkboxes.')),
+    f.option.length ? table([t('Page URL'), t('Selector'), t('Priority'), t('Value'), ''], byPriority(f.option).map((r) => locatorRow('option', r))) : empty(t('No option rules.')),
     total
       ? h('p', {}, h('button', {
           class: 'danger',
-          onclick: () => confirm('Delete all ' + total + ' field rules?') && save((d) => (d.fields = { named: {}, unnamed: [], option: [] })),
-        }, 'Delete all rules'))
+          onclick: () => confirm(t('Delete all {n} field rules?', { n: total })) && save((d) => (d.fields = { named: {}, unnamed: [], option: [] })),
+        }, t('Delete all rules')))
       : null,
   );
 }
@@ -244,12 +244,12 @@ function modifiersEditor(which: 'fillFieldModifiers' | 'fillFormModifiers', erro
     box.addEventListener('change', () => {
       const next = { ...current, [k]: box.checked };
       if (!next.meta && !next.ctrl && !next.alt) {
-        error.textContent = 'Use at least one of ⌘, ⌃ or ⌥: a plain double-click selects text.';
+        error.textContent = t('Use at least one of ⌘, ⌃ or ⌥: a plain double-click selects text.');
         box.checked = !box.checked;
         return;
       }
       if (sameMods(next, other)) {
-        error.textContent = 'Filling a field and filling a form need different keys.';
+        error.textContent = t('Filling a field and filling a form need different keys.');
         box.checked = !box.checked;
         return;
       }
@@ -258,10 +258,10 @@ function modifiersEditor(which: 'fillFieldModifiers' | 'fillFormModifiers', erro
     });
     return h('label', {}, box, ' ' + label);
   });
-  return h('span', { class: 'mods' }, ...boxes, h('span', { class: 'note' }, '+ double-click'));
+  return h('span', { class: 'mods' }, ...boxes, h('span', { class: 'note' }, t('+ double-click')));
 }
 
-const SHORTCUT_ACTIONS: [ShortcutAction, string][] = [
+const SHORTCUT_ACTIONS: [ShortcutAction, Text][] = [
   ['fillField', 'Fill the focused field'],
   ['fillForm', 'Fill the focused field’s form'],
   ['fillPage', 'Fill the entire page'],
@@ -272,9 +272,9 @@ const SHORTCUT_ACTIONS: [ShortcutAction, string][] = [
 
 function recorder(index: number, error: HTMLElement): HTMLButtonElement {
   const combo = data.settings.shortcuts[index].combo;
-  const button = h('button', { class: 'secondary recorder' }, combo ? comboLabel(combo) : 'Click to set');
+  const button = h('button', { class: 'secondary recorder' }, combo ? comboLabel(combo) : t('Click to set'));
   button.addEventListener('click', () => {
-    button.textContent = 'Press keys… (Esc cancels)';
+    button.textContent = t('Press keys… (Esc cancels)');
     const onKey = (e: KeyboardEvent) => {
       e.preventDefault();
       e.stopPropagation();
@@ -282,13 +282,13 @@ function recorder(index: number, error: HTMLElement): HTMLButtonElement {
       window.removeEventListener('keydown', onKey, true);
       if (e.key === 'Escape') return render();
       if (!e.metaKey && !e.ctrlKey && !e.altKey && !/^F\d+$/.test(e.code)) {
-        error.textContent = 'Use ⌘, ⌃ or ⌥ (or a function key), so typing is not intercepted.';
+        error.textContent = t('Use ⌘, ⌃ or ⌥ (or a function key), so typing is not intercepted.');
         return render();
       }
       const next: KeyCombo = { code: e.code, key: e.key, meta: e.metaKey, ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey };
       const clash = data.settings.shortcuts.findIndex((s, i) => i !== index && s.combo && comboLabel(s.combo) === comboLabel(next));
       if (clash >= 0) {
-        error.textContent = comboLabel(next) + ' is already used by slot ' + (clash + 1) + '.';
+        error.textContent = t('{keys} is already used by slot {n}.', { keys: comboLabel(next), n: clash + 1 });
         return render();
       }
       error.textContent = '';
@@ -307,8 +307,8 @@ function shortcutRow(index: number, error: HTMLElement): HTMLTableRowElement {
   return h('tr', {},
     h('td', {}, String(index + 1)),
     h('td', {}, recorder(index, error)),
-    h('td', {}, selectOf(SHORTCUT_ACTIONS, s.action, (v) => save((d) => (d.settings.shortcuts[index].action = v))), generator),
-    h('td', { class: 'actions' }, s.combo ? h('button', { class: 'secondary', onclick: () => save((d) => (d.settings.shortcuts[index].combo = null)) }, 'Clear') : null));
+    h('td', {}, selectOf(SHORTCUT_ACTIONS.map(([a, text]) => [a, t(text)] as [ShortcutAction, string]), s.action, (v) => save((d) => (d.settings.shortcuts[index].action = v))), generator),
+    h('td', { class: 'actions' }, s.combo ? h('button', { class: 'secondary', onclick: () => save((d) => (d.settings.shortcuts[index].combo = null)) }, t('Clear')) : null));
 }
 
 let menuStatus: MenuStatus | null = null;
@@ -316,14 +316,14 @@ let menuStatus: MenuStatus | null = null;
 function menuStatusLine(): HTMLElement {
   const st = menuStatus;
   const text = !st
-    ? 'Context menu status: not built yet.'
+    ? t('Context menu status: not built yet.')
     : !st.enabled
-      ? 'Context menu is off.'
+      ? t('Context menu is off.')
       : st.errors.length
-        ? 'Context menu: ' + st.created + ' items created, ' + st.errors.length + ' failed: ' + st.errors.join('; ')
-        : 'Context menu: ' + st.created + ' items created at ' + new Date(st.at).toLocaleTimeString() + '.';
+        ? t('Context menu: {created} items created, {failed} failed: {errors}', { created: st.created, failed: st.errors.length, errors: st.errors.join('; ') })
+        : t('Context menu: {created} items created at {time}.', { created: st.created, time: new Date(st.at).toLocaleTimeString() });
   return h('p', { class: st?.errors.length ? 'error' : 'note' }, text, ' ',
-    h('button', { class: 'secondary', onclick: () => void api.runtime.sendMessage({ type: 'rebuildMenus' }) }, 'Rebuild'));
+    h('button', { class: 'secondary', onclick: () => void api.runtime.sendMessage({ type: 'rebuildMenus' }) }, t('Rebuild')));
 }
 
 function urlRow(index: number, error: HTMLElement): HTMLTableRowElement {
@@ -332,7 +332,7 @@ function urlRow(index: number, error: HTMLElement): HTMLTableRowElement {
   const regex = h('input', { type: 'checkbox', checked: u.regex });
   const commit = () => {
     const p = pattern.value.trim();
-    if (regex.checked && !isValidRegexPattern(p)) return void (error.textContent = 'Invalid regular expression: ' + p);
+    if (regex.checked && !isValidRegexPattern(p)) return void (error.textContent = t('Invalid regular expression: {pattern}', { pattern: p }));
     error.textContent = '';
     void save((d) => (d.settings.pageLoad.urls[index] = { pattern: p, regex: regex.checked }));
   };
@@ -341,7 +341,7 @@ function urlRow(index: number, error: HTMLElement): HTMLTableRowElement {
   return h('tr', {},
     h('td', {}, pattern),
     h('td', {}, h('label', {}, regex, ' RegEx')),
-    h('td', { class: 'actions' }, h('button', { class: 'secondary', onclick: () => save((d) => d.settings.pageLoad.urls.splice(index, 1)) }, 'Delete')));
+    h('td', { class: 'actions' }, h('button', { class: 'secondary', onclick: () => save((d) => d.settings.pageLoad.urls.splice(index, 1)) }, t('Delete'))));
 }
 
 let urlError: HTMLElement | null = null;
@@ -350,18 +350,18 @@ function renderPageLoad(): HTMLElement[] {
   const p = data.settings.pageLoad;
   urlError ??= h('p', { class: 'error' });
   return [
-    h('h2', {}, 'Fill on page load'),
-    setting('Fill all fields', checkbox(p.enabled, (v) => save((d) => (d.settings.pageLoad.enabled = v))), 'when a matching page loads'),
-    setting('Monitor DOM changes', checkbox(p.monitor, (v) => save((d) => (d.settings.pageLoad.monitor = v))),
-      'Also fill fields added later (fields only hidden with CSS are not picked up when shown)'),
-    setting('Pages', selectOf<'whitelist' | 'blacklist'>([
-      ['whitelist', 'Only the pages listed below'],
-      ['blacklist', 'Every page except those listed below'],
+    h('h2', {}, t('Fill on page load')),
+    setting(t('Fill all fields'), checkbox(p.enabled, (v) => save((d) => (d.settings.pageLoad.enabled = v))), t('when a matching page loads')),
+    setting(t('Monitor DOM changes'), checkbox(p.monitor, (v) => save((d) => (d.settings.pageLoad.monitor = v))),
+      t('Also fill fields added later (fields only hidden with CSS are not picked up when shown)')),
+    setting(t('Pages'), selectOf<'whitelist' | 'blacklist'>([
+      ['whitelist', t('Only the pages listed below')],
+      ['blacklist', t('Every page except those listed below')],
     ], p.mode, (v) => save((d) => (d.settings.pageLoad.mode = v)))),
-    h('p', { class: 'note' }, 'An entry matches URLs that start with it; * matches anything. With RegEx it is a regular expression tested against the full URL.'),
-    p.urls.length ? table(['URL', '', ''], p.urls.map((_, i) => urlRow(i, urlError!))) : empty('No URLs yet.'),
+    h('p', { class: 'note' }, t('An entry matches URLs that start with it; * matches anything. With RegEx it is a regular expression tested against the full URL.')),
+    p.urls.length ? table([t('URL'), '', ''], p.urls.map((_, i) => urlRow(i, urlError!))) : empty(t('No URLs yet.')),
     urlError,
-    h('p', {}, h('button', { class: 'secondary', onclick: () => save((d) => d.settings.pageLoad.urls.push({ pattern: '', regex: false })) }, 'Add URL')),
+    h('p', {}, h('button', { class: 'secondary', onclick: () => save((d) => d.settings.pageLoad.urls.push({ pattern: '', regex: false })) }, t('Add URL'))),
   ];
 }
 
@@ -373,30 +373,32 @@ function renderSettings(): HTMLElement {
   modsError ??= h('p', { class: 'error' });
   keysError ??= h('p', { class: 'error' });
   return h('div', {},
-    h('h2', {}, 'General'),
-    setting('Data language', selectOf<Locale>([['en', 'English'], ['pl', 'Polski']], s.locale, (v) => save((d) => (d.settings.locale = v)))),
-    setting('Toolbar button', selectOf<IconAction>([
-      ['popup', 'Show the popup'],
-      ['options', 'Open options'],
-      ['fillField', 'Fill the focused field'],
-      ['fillForm', 'Fill the focused field’s form'],
-      ['fillPage', 'Fill the entire page'],
+    h('h2', {}, t('General')),
+    setting(t('Interface language'), selectOf<UiLanguage>([
+      ['auto', t('Automatic (Safari’s language)')], ['en', 'English'], ['pl', 'Polski'],
+    ], s.uiLanguage, (v) => save((d) => (d.settings.uiLanguage = v)))),
+    setting(t('Data language'), selectOf<Locale>([['en', 'English'], ['pl', 'Polski']], s.locale, (v) => save((d) => (d.settings.locale = v)))),
+    setting(t('Toolbar button'), selectOf<IconAction>([
+      ['popup', t('Show the popup')],
+      ['options', t('Open options')],
+      ['fillField', t('Fill the focused field')],
+      ['fillForm', t('Fill the focused field’s form')],
+      ['fillPage', t('Fill the entire page')],
     ], s.iconAction, (v) => save((d) => (d.settings.iconAction = v)))),
-    setting('Context menu', checkbox(s.contextMenu, (v) => save((d) => (d.settings.contextMenu = v))), 'Show “Fakefill” when right-clicking'),
+    setting(t('Context menu'), checkbox(s.contextMenu, (v) => save((d) => (d.settings.contextMenu = v))), t('Show “Fakefill” when right-clicking')),
     menuStatusLine(),
     setting('autocomplete="off"', checkbox(s.ignoreAutocompleteOff, (v) => save((d) => (d.settings.ignoreAutocompleteOff = v))),
-      'Skip these fields in form and page fills'),
-    setting('Key events', checkbox(s.keyEvents, (v) => save((d) => (d.settings.keyEvents = v))),
-      'Also send keydown/keyup when filling text (for pages that validate on key presses)'),
-    h('h2', {}, 'Double-click'),
-    setting('Fill a field', modifiersEditor('fillFieldModifiers', modsError)),
-    setting('Fill its form', modifiersEditor('fillFormModifiers', modsError)),
+      t('Skip these fields in form and page fills')),
+    setting(t('Key events'), checkbox(s.keyEvents, (v) => save((d) => (d.settings.keyEvents = v))),
+      t('Also send keydown/keyup when filling text (for pages that validate on key presses)')),
+    h('h2', {}, t('Double-click')),
+    setting(t('Fill a field'), modifiersEditor('fillFieldModifiers', modsError)),
+    setting(t('Fill its form'), modifiersEditor('fillFormModifiers', modsError)),
     modsError,
-    h('h2', {}, 'Keyboard shortcuts'),
+    h('h2', {}, t('Keyboard shortcuts')),
     h('p', { class: 'note' },
-      'Built in, where Safari supports extension commands: ⌃⇧1 fill field, ⌃⇧2 fill form, ⌃⇧3 fill page, ⌃⇧4 manage field. ' +
-      'The slots below work on every page Fakefill runs on.'),
-    table(['#', 'Keys', 'Action', ''], s.shortcuts.map((_, i) => shortcutRow(i, keysError!))),
+      t('Built in, where Safari supports extension commands: ⌃⇧1 fill field, ⌃⇧2 fill form, ⌃⇧3 fill page, ⌃⇧4 manage field. The slots below work on every page Fakefill runs on.')),
+    table(['#', t('Keys'), t('Action'), ''], s.shortcuts.map((_, i) => shortcutRow(i, keysError!))),
     keysError,
     ...renderPageLoad(),
   );
@@ -420,6 +422,8 @@ const app: App = {
 
 function render(): void {
   setCustomGenerators(data.generators.custom);
+  setUiLanguage(data.settings.uiLanguage);
+  translatePage();
   document.querySelectorAll<HTMLButtonElement>('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
   content.replaceChildren(
     tab === 'generators' ? renderGenerators(app)

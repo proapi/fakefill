@@ -5,6 +5,7 @@
  * runs in the sval interpreter instead: slower, but it needs no eval.
  */
 import Sval from 'sval';
+import { t } from '../shared/i18n';
 
 type Compiled = (...args: unknown[]) => unknown;
 
@@ -48,7 +49,7 @@ export function runCode(code: string, params: Record<string, unknown>): unknown 
 export function asText(v: unknown): string {
   if (v === null || v === undefined) return '';
   if (typeof v === 'object' && typeof (v as Promise<unknown>).then === 'function') {
-    throw new Error('Generator code must return a value, not a Promise');
+    throw new Error(t('Generator code must return a value, not a Promise'));
   }
   return String(v);
 }

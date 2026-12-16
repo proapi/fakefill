@@ -2,6 +2,7 @@ import type { Settings } from './storage';
 import type { Action, FieldRules, OptionAction, RulesUpdate, SelectorType, TextAction } from './rules';
 import type { GeneratorsData } from './generators-list';
 import type { Dataset } from './csv';
+import type { UiLanguage } from './i18n';
 
 export type FillScope = 'single' | 'form' | 'page' | 'selection';
 
@@ -41,6 +42,7 @@ export interface ManageOptions {
   rules: FieldRules;
   href: string;
   generators?: GeneratorsData;
+  uiLanguage?: UiLanguage;
   onSave(update: RulesUpdate): Promise<void> | void;
 }
 

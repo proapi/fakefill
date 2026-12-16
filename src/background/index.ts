@@ -5,6 +5,7 @@
 import { api } from '../shared/api';
 import { DEFAULT_GENERATORS } from '../shared/generators-list';
 import type { CustomGenerator } from '../shared/generators-list';
+import { setUiLanguage, t, tr, uiLanguage } from '../shared/i18n';
 import { loadData, MENU_STATUS_KEY, migrate, STORAGE_KEY, type StoredData } from '../shared/storage';
 import { activeTabId, callContent, fillFocused, fillPage } from '../shared/tabs';
 import type { CommandName, MenuMessage } from '../shared/types';
@@ -76,16 +77,16 @@ function rebuildMenus(data: StoredData): void {
         items.push(props);
       };
       add(ROOT, 'Fakefill', ['editable', 'page', 'selection']);
-      for (const g of DEFAULT_GENERATORS) add('gen:' + g.id, g.label, ['editable'], ROOT);
+      for (const g of DEFAULT_GENERATORS) add('gen:' + g.id, tr(g.label), ['editable'], ROOT);
       addCustomGenerators(data.generators.custom, add);
       add('sep-fill', null, ['editable'], ROOT);
-      add('fill-form', 'Fill entire form', ['editable'], ROOT);
-      add('fill-page', 'Fill entire page', ['editable', 'page'], ROOT);
-      add('fill-selection', 'Fill selected fields', ['selection'], ROOT);
-      add('manage', 'Manage field…', ['editable', 'page'], ROOT);
+      add('fill-form', t('Fill entire form'), ['editable'], ROOT);
+      add('fill-page', t('Fill entire page'), ['editable', 'page'], ROOT);
+      add('fill-selection', t('Fill selected fields'), ['selection'], ROOT);
+      add('manage', t('Manage field…'), ['editable', 'page'], ROOT);
       add('sep-undo', null, ['editable', 'page'], ROOT);
-      add('undo-field', 'Undo fill for this field', ['editable'], ROOT);
-      add('undo-last', 'Undo last fill', ['editable', 'page'], ROOT);
+      add('undo-field', t('Undo fill for this field'), ['editable'], ROOT);
+      add('undo-last', t('Undo last fill'), ['editable', 'page'], ROOT);
       // In order: a child needs its parent to exist first.
       for (const props of items) {
         const err = await createItem(props);
@@ -106,7 +107,8 @@ let menuKey = '';
 
 function applySettings(data: StoredData): void {
   // Rules change often (autolearn); rebuild the menu only when what it shows changed.
-  const key = JSON.stringify([data.settings.contextMenu, data.generators.custom.map((g) => [g.id, g.name])]);
+  setUiLanguage(data.settings.uiLanguage);
+  const key = JSON.stringify([uiLanguage(), data.settings.contextMenu, data.generators.custom.map((g) => [g.id, g.name])]);
   if (key !== menuKey) {
     menuKey = key;
     rebuildMenus(data);

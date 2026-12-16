@@ -12,6 +12,7 @@ A Safari Web Extension for local use that fills inputs and forms with fake data.
 - **Fill on page load** (Options → Settings): fill pages matching a URL list (whitelist or blacklist, prefix with `*` or RegEx), optionally also fields added later.
 - **Custom widgets**: ARIA comboboxes (React Select, MUI Select/Autocomplete, Vuetify, Angular Material, Google Forms dropdowns) are opened and an option is clicked; ARIA radio groups and checkboxes are clicked. No undo for these.
 - **Datasets** (Options → Datasets): import CSV tables and read them in generator code with `fakeData.getDatasetValue('People', 'email')`; within one fill all columns come from the same row.
+- **Interface in English and Polish** (Options → Settings → Interface language; follows Safari's language by default). Separate from the data language.
 - **Backup** (Options → Backup): export generators, fields, datasets and settings as JSON; import by merging or overwriting.
 
 ### Custom code: `fakeData`
@@ -56,5 +57,5 @@ The Xcode project lists the files of `dist/` one by one; the script stops if a n
 - `src/engine/`: fill engine (faker generators, heuristics, filler, rules, custom code, undo), injected into a frame on first use
 - `src/background/`: injects the engine on request, initialises storage
 - `src/popup/`, `src/options/`: toolbar popup and options page; HTML/CSS in `public/`
-- `src/shared/`: storage schema, settings, shared types
+- `src/shared/`: storage schema, settings, shared types; interface texts: `i18n.ts` (the English text is the key) and `pl.ts`, manifest texts in `public/_locales/`
 - `test/unit/`, `test/e2e/`, `test-pages/`: tests and fixture pages

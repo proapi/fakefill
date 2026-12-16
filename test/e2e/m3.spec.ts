@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { pl } from '../../src/shared/pl';
 
 const DIST = fileURLToPath(new URL('../../dist/', import.meta.url));
 
@@ -81,10 +82,10 @@ test('page load respects the URL list', async ({ page }) => {
 });
 
 /** The options page with an in-memory stand-in for extension storage. */
-async function openOptions(page: Page) {
+async function openOptions(page: Page, data?: unknown) {
   await serveDist(page);
-  await page.addInitScript(() => {
-    const store: Record<string, unknown> = {};
+  await page.addInitScript((data) => {
+    const store: Record<string, unknown> = data ? { data } : {};
     const listeners: ((c: Record<string, { newValue: unknown }>, area: string) => void)[] = [];
     (window as any).chrome = {
       storage: {
@@ -104,7 +105,7 @@ async function openOptions(page: Page) {
       runtime: { sendMessage: async () => undefined, openOptionsPage: async () => undefined },
     };
     (window as any).__store = store;
-  });
+  }, data);
   await page.goto('/__ext/options.html#generators');
 }
 
@@ -181,4 +182,30 @@ test('options: add a dataset from CSV and use it in a generator', async ({ page 
   await page.locator('.editor-row textarea').fill("return fakeData.getDatasetValue('People', 'email');");
   await page.locator('.editor-row').getByRole('button', { name: 'Test' }).click();
   await expect(page.locator('.editor-row .preview code')).toHaveText('anna@example.com');
+});
+
+test('options: Polish interface, switched on the page', async ({ page }) => {
+  await openOptions(page);
+  await page.locator('[data-tab=settings]').click();
+  await page.locator('label', { hasText: 'Interface language' }).locator('select').selectOption('pl');
+  await expect(page.locator('[data-tab=settings]')).toHaveText('Ustawienia');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'pl');
+  expect(await page.evaluate(() => (window as any).__store.data.settings.uiLanguage)).toBe('pl');
+  // Nothing that has a Polish text is left in English, on any tab.
+  const english = Object.entries(pl).filter(([en, text]) => en !== text).map(([en]) => en);
+  for (const tab of ['generators', 'fields', 'datasets', 'settings', 'backup']) {
+    await page.locator('[data-tab=' + tab + ']').click();
+    if (tab === 'generators') await page.locator('tr', { hasText: 'Hasło' }).getByRole('button', { name: 'Edytuj' }).click();
+    const left = await page.evaluate((english) => {
+      const texts: string[] = [];
+      const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      while (walk.nextNode()) texts.push(walk.currentNode.textContent!.trim());
+      document.querySelectorAll('[placeholder], [title]').forEach((el) => texts.push(el.getAttribute('placeholder') ?? '', el.getAttribute('title') ?? ''));
+      return texts.filter((x) => english.includes(x));
+    }, english);
+    expect(left, tab).toEqual([]);
+  }
+  await page.locator('[data-tab=settings]').click();
+  await page.locator('label', { hasText: 'Język interfejsu' }).locator('select').selectOption('en');
+  await expect(page.locator('[data-tab=settings]')).toHaveText('Settings');
 });

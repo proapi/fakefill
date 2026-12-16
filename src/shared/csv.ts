@@ -1,4 +1,5 @@
 /** A small RFC 4180 CSV parser: quoted fields, "" escapes, CRLF/LF, and a , ; or tab delimiter (detected). */
+import { t } from './i18n';
 
 export function detectDelimiter(text: string): string {
   const firstLine = text.split(/\r?\n/, 1)[0] ?? '';
@@ -76,7 +77,7 @@ export interface Dataset {
 /** First row = column names. Throws when there is no data row. */
 export function datasetFromCsv(name: string, text: string, id = 'ds:' + Date.now().toString(36)): Dataset {
   const all = parseCsv(text);
-  if (all.length < 2) throw new Error('The CSV needs a header row and at least one data row.');
+  if (all.length < 2) throw new Error(t('The CSV needs a header row and at least one data row.'));
   const columns = all[0].map((c, i) => c.trim() || 'Column ' + (i + 1));
   const rows = all.slice(1).map((r) => columns.map((_, i) => r[i] ?? ''));
   return { id, name: name.trim(), columns, rows };

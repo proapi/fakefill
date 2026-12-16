@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
+import { pl } from '../../src/shared/pl';
 
 const ENGINE = fileURLToPath(new URL('../../dist/engine.js', import.meta.url));
 
@@ -158,4 +159,25 @@ test('page fills skip the Manage field dialog', async ({ page }) => {
     return Array.from(root.querySelectorAll<HTMLInputElement>('input:not([type=radio]):not([type=checkbox])')).map((i) => i.id + '=' + i.value);
   });
   expect(dialogValues.find((v) => v.startsWith('static='))).toBe('static=');
+});
+
+test('Manage field: Polish texts', async ({ page }) => {
+  await open(page, 'basic');
+  await page.evaluate(() => (window as any).__fakefill.manage(document.querySelector('#company'), {
+    rules: { named: {}, unnamed: [], option: [] }, href: location.href, uiLanguage: 'pl', onSave() {},
+  }));
+  const dialog = page.locator('fakefill-manage');
+  await dialog.locator('#action').selectOption({ label: 'Hasło' });
+  await dialog.locator('input[name=target][value=unnamed]').check();
+  await dialog.locator('#validate').click();
+  await expect(dialog.locator('#validate-result')).toHaveText('Pasujące elementy: 1, w tym to pole.');
+  await expect(dialog.locator('#url-result')).toHaveText('Pasuje do tej strony.');
+  const english = Object.entries(pl).filter(([en, text]) => en !== text).map(([en]) => en);
+  const left = await page.evaluate((english) => {
+    const texts: string[] = [];
+    const walk = document.createTreeWalker(document.querySelector('fakefill-manage')!.shadowRoot!, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) texts.push(walk.currentNode.textContent!.trim());
+    return texts.filter((x) => english.includes(x));
+  }, english);
+  expect(left).toEqual([]);
 });

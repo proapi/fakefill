@@ -17,6 +17,7 @@ import {
   customGenerator,
   emptyGenerators,
   generatorLabel,
+  generatorTitle,
   isCustomId,
   resolveGenerator,
   type DefaultGeneratorConfig,
@@ -24,6 +25,7 @@ import {
 } from '../shared/generators-list';
 import type { UndoEntry } from './undo';
 import type { Dataset } from '../shared/csv';
+import { t } from '../shared/i18n';
 
 export type SessionType = 'single' | 'form' | 'page' | 'multiple-fields' | 'preview';
 
@@ -143,7 +145,7 @@ export class FillSession {
 
   private exec(code: string, id: string, el: Element | null, f: Faker, value?: string): { ok: boolean; value?: unknown } {
     if (this.depth >= MAX_DEPTH) {
-      this.fail(id, new Error('generators call each other too deeply'));
+      this.fail(id, new Error(t('generators call each other too deeply')));
       return { ok: false };
     }
     this.depth++;
@@ -166,7 +168,7 @@ export class FillSession {
     const list = this.hooks.datasets ?? [];
     const key = name.trim().toLowerCase();
     const ds = list.find((d) => d.id === name) ?? list.find((d) => d.name.trim().toLowerCase() === key);
-    if (!ds) throw new Error('No dataset called "' + name + '"');
+    if (!ds) throw new Error(t('No dataset called "{name}"', { name }));
     if (!ds.rows.length) return '';
     let row = this.datasetRows.get(ds.id);
     if (row === undefined) {
@@ -174,12 +176,12 @@ export class FillSession {
       this.datasetRows.set(ds.id, row);
     }
     const col = typeof column === 'number' ? column : ds.columns.findIndex((c) => c.trim().toLowerCase() === String(column).trim().toLowerCase());
-    if (col < 0 || col >= ds.columns.length) throw new Error('Dataset "' + ds.name + '" has no column "' + column + '"');
+    if (col < 0 || col >= ds.columns.length) throw new Error(t('Dataset "{name}" has no column "{column}"', { name: ds.name, column }));
     return ds.rows[row][col] ?? '';
   }
 
   private fail(id: string, e: unknown): void {
-    const msg = generatorLabel(id) + ': ' + (e instanceof Error ? e.message : String(e));
+    const msg = generatorTitle(id) + ': ' + (e instanceof Error ? e.message : String(e));
     this.errors.push(msg);
     console.warn('[Fakefill] generator code failed:', msg);
   }
@@ -190,7 +192,7 @@ export class FillSession {
     return {
       getGeneratorValue: (name) => {
         const g = resolve(name);
-        if (!g) throw new Error('No generator called "' + name + '"');
+        if (!g) throw new Error(t('No generator called "{name}"', { name }));
         return this.value(g, undefined, el);
       },
       getLastGeneratedValue: (name) => {

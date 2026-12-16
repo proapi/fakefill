@@ -1,4 +1,5 @@
 /** Backup & Restore: export chosen sections as JSON; import them by overwriting or merging. Pure, no DOM. */
+import { t } from './i18n';
 import { applyUpdate } from './rules';
 import { migrate, SCHEMA_VERSION, type StoredData } from './storage';
 
@@ -37,11 +38,11 @@ export function importBackup(current: StoredData, text: string, sections: Sectio
   try {
     raw = JSON.parse(text);
   } catch {
-    throw new Error('This is not valid JSON.');
+    throw new Error(t('This is not valid JSON.'));
   }
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('This is not a Fakefill backup.');
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error(t('This is not a Fakefill backup.'));
   const file = raw as Partial<BackupFile> & Record<string, unknown>;
-  if (file.app !== 'fakefill' && !SECTIONS.some((s) => s in file)) throw new Error('This is not a Fakefill backup.');
+  if (file.app !== 'fakefill' && !SECTIONS.some((s) => s in file)) throw new Error(t('This is not a Fakefill backup.'));
   // Normalise through the storage migration, so older backups and missing keys are handled.
   const incoming = migrate({ version: typeof file.version === 'number' ? file.version : 1, ...pick(file) });
   const next = structuredCloneish(current);
