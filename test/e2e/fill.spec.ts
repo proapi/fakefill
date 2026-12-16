@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
+import { valid } from '../polish-valid';
 
 const ENGINE = fileURLToPath(new URL('../../dist/engine.js', import.meta.url));
 
@@ -264,4 +265,24 @@ test('a srcdoc iframe with its own content script leaves the work to the parent'
   await expect(email).toHaveValue(/@example\.(com|org|net)$/);
   expect(await page.evaluate(() => (window as any).__fakefill.undo())).toBe(1);
   expect(await email.inputValue()).toBe('');
+});
+
+test('Polish numbers', async ({ page }) => {
+  await open(page, 'polish');
+  await fill(page, 'form', '#first', { locale: 'pl' });
+  const v = async (id: string) => (await val(page, '#' + id)).replace(/[ -]/g, '');
+  const pesel = await v('pesel');
+  expect(valid.pesel(pesel)).toBe(true);
+  expect(await v('pesel-tel')).toBe(pesel);
+  expect((await val(page, '#birth')).slice(8)).toBe(pesel.slice(4, 6));
+  const nip = await v('nip');
+  expect(valid.nip(nip)).toBe(true);
+  for (const id of ['nip-dashes', 'nip-pattern', 'nip-number']) expect(await v(id)).toBe(nip);
+  expect(valid.regon(await v('regon'))).toBe(true);
+  expect(valid.regon14(await v('regon14'))).toBe(true);
+  expect(valid.iban(await v('iban'))).toBe(true);
+  expect('PL' + (await v('account'))).toBe(await v('iban'));
+  expect(await v('account2')).toBe(await v('account'));
+  expect(valid.idCard(await v('idcard'))).toBe(true);
+  expect(await page.evaluate(() => (document.getElementById('f1') as HTMLFormElement).checkValidity())).toBe(true);
 });

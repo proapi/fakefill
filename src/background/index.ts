@@ -3,7 +3,7 @@
  * routes menu clicks and keyboard commands to the content scripts, and injects the engine on request.
  */
 import { api } from '../shared/api';
-import { DEFAULT_GENERATORS } from '../shared/generators-list';
+import { DEFAULT_GENERATORS, isPolishId } from '../shared/generators-list';
 import type { CustomGenerator } from '../shared/generators-list';
 import { setUiLanguage, t, tr, uiLanguage } from '../shared/i18n';
 import { loadData, MENU_STATUS_KEY, migrate, STORAGE_KEY, type StoredData } from '../shared/storage';
@@ -75,7 +75,9 @@ function rebuildMenus(data: StoredData): void {
         items.push(props);
       };
       add(ROOT, 'Fakefill', ['editable', 'page', 'selection']);
-      for (const g of DEFAULT_GENERATORS) add('gen:' + g.id, tr(g.label), ['editable'], ROOT);
+      for (const g of DEFAULT_GENERATORS) if (!isPolishId(g.id)) add('gen:' + g.id, tr(g.label), ['editable'], ROOT);
+      add('polish', t('Polish numbers'), ['editable'], ROOT);
+      for (const g of DEFAULT_GENERATORS) if (isPolishId(g.id)) add('gen:' + g.id, tr(g.label), ['editable'], 'polish');
       addCustomGenerators(data.generators.custom, add);
       add('sep-fill', null, ['editable'], ROOT);
       add('fill-form', t('Fill entire form'), ['editable'], ROOT);

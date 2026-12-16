@@ -6,6 +6,7 @@ import {
   isGeneratorId,
   makeIdentity,
   safeGenerate,
+  type GenHints,
   type GenOptions,
   type GeneratorId,
   type Identity,
@@ -94,11 +95,11 @@ export class FillSession {
   }
 
   /** The options a default generator uses: built-in defaults < user's options < per-field hints. */
-  optionsFor(id: string, hints?: Partial<GenOptions>): GenOptions {
+  optionsFor(id: string, hints?: GenHints): GenOptions & GenHints {
     return { ...this.opts, ...this.config(id)?.options, ...hints };
   }
 
-  value(id: string, hints?: Partial<GenOptions>, el: Element | null = null): string {
+  value(id: string, hints?: GenHints, el: Element | null = null): string {
     if (isCustomId(id)) return this.customValue(id, el);
     const gid: GeneratorId = isGeneratorId(id) ? id : 'words';
     const cacheable = STABLE.has(gid) && !hints;

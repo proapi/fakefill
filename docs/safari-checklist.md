@@ -26,6 +26,9 @@ Serve the fixtures with `npm run fixtures` (http://127.0.0.1:5179), build with `
 - [ ] "Fill entire form" / "Fill entire page", "Fill selected fields" (select text across inputs first), "Manage field…", "Undo".
 - [ ] Turning the context menu off in Settings removes it.
 
+## Polish numbers (polish.html)
+- [ ] A form fill gives valid numbers; PESEL matches the birth date; right-click → Fakefill → Polish numbers fills a field.
+
 ## Frames (iframe.html)
 - [ ] Same-origin and srcdoc frames fill on page fill, double-click and shortcuts.
 

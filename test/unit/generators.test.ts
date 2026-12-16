@@ -3,8 +3,8 @@ import { DEFAULT_GENERATORS, asciiSlug, fakerFor, formatDate, isoWeek } from '..
 import { FillSession } from '../../src/engine/session';
 
 describe('generators', () => {
-  it('has the 20 defaults', () => {
-    expect(DEFAULT_GENERATORS).toHaveLength(20);
+  it('has the 20 defaults and the 5 Polish numbers', () => {
+    expect(DEFAULT_GENERATORS).toHaveLength(25);
   });
 
   it('every default produces a non-empty value in both locales', () => {

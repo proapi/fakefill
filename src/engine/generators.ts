@@ -4,6 +4,7 @@ import type { Faker } from '@faker-js/faker';
 import type { Locale } from '../shared/storage';
 
 import { DEFAULT_GENERATORS, DEFAULT_OPTIONS, type DefaultGeneratorId, type GenOptions } from '../shared/generators-list';
+import { iban, idCard, nip, pesel, regon } from './polish';
 
 export { DEFAULT_GENERATORS, DEFAULT_OPTIONS, type DefaultGeneratorId, type GenOptions };
 
@@ -17,7 +18,11 @@ export const isGeneratorId = (id: string): id is GeneratorId => GENERATOR_IDS.ha
 export const STABLE: ReadonlySet<GeneratorId> = new Set<GeneratorId>([
   'fullName', 'firstName', 'lastName', 'username', 'email', 'password', 'phone',
   'jobTitle', 'company', 'address', 'city', 'country', 'state', 'zip',
+  'pesel', 'nip', 'regon', 'iban', 'idCard',
 ]);
+
+/** Options a field implies; `birth` asks for the identity's birth date. */
+export type GenHints = Partial<GenOptions> & { birth?: boolean };
 
 const FAKERS: Record<Locale, Faker> = { en: fakerEn, pl: fakerPl };
 
@@ -29,11 +34,15 @@ export interface Identity {
   sex: 'female' | 'male';
   firstName: string;
   lastName: string;
+  /** An adult's, at local midnight. */
+  birthDate: Date;
 }
 
 export function makeIdentity(f: Faker): Identity {
   const sex = f.person.sexType() as 'female' | 'male';
-  return { sex, firstName: f.person.firstName(sex), lastName: f.person.lastName(sex) };
+  const birth = f.date.between({ from: yearsAgo(79), to: yearsAgo(19) });
+  birth.setHours(0, 0, 0, 0);
+  return { sex, firstName: f.person.firstName(sex), lastName: f.person.lastName(sex), birthDate: birth };
 }
 
 /** Lower-case ASCII letters and digits only ("Łukasz Żółć" -> "lukaszzolc"). */
@@ -50,7 +59,7 @@ export function asciiSlug(s: string): string {
 export interface GenContext {
   f: Faker;
   identity: Identity;
-  opts: GenOptions;
+  opts: GenOptions & GenHints;
 }
 
 const pad = (n: number, len = 2) => String(n).padStart(len, '0');
@@ -82,9 +91,11 @@ export function parseDate(s: string | undefined): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-export function randomDate(f: Faker, opts: Pick<GenOptions, 'dateFrom' | 'dateTo'>): Date {
+/** A date in the options' range: the identity's birth date when the field asks for one and it fits. */
+export function pickDate(f: Faker, opts: Pick<GenHints, 'dateFrom' | 'dateTo' | 'birth'>, identity: Identity): Date {
   const from = parseDate(opts.dateFrom) ?? new Date(1960, 0, 1);
   const to = parseDate(opts.dateTo) ?? new Date();
+  if (opts.birth && identity.birthDate >= from && identity.birthDate <= to) return identity.birthDate;
   return to <= from ? from : f.date.between({ from, to });
 }
 
@@ -176,8 +187,13 @@ export function generate(id: GeneratorId, ctx: GenContext): string {
     case 'sentence': return f.lorem.sentence();
     case 'paragraph': return f.lorem.paragraph(opts.sentencesPerParagraph);
     case 'text': return f.lorem.paragraphs(opts.paragraphsPerText, '\n\n');
-    case 'dateTime': return formatDate(randomDate(f, opts), opts.dateFormat);
+    case 'dateTime': return formatDate(pickDate(f, opts, identity), opts.dateFormat);
     case 'number': return number(ctx);
+    case 'pesel': return pesel(f, identity);
+    case 'nip': return nip(f);
+    case 'regon': return regon(f);
+    case 'iban': return iban(f);
+    case 'idCard': return idCard(f);
     case 'url': return f.internet.url();
     case 'color': return f.color.rgb({ format: 'hex', casing: 'lower' });
   }

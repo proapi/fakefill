@@ -65,7 +65,7 @@ function createEngine(): FakefillEngine {
   const scoped = (scope: FillScope, target: Element | null, ctx: FillContext) => fieldsForScope(scope, target, settingsOf(ctx));
 
   return {
-    version: 5,
+    version: 6,
     idle: () => widgetsIdle().then(() => undefined),
     fill: (scope, target, ctx = {}) => run(scope, scoped(scope, target, ctx), ctx),
     fillFields: (fields, ctx = {}) => {
@@ -96,4 +96,4 @@ function createEngine(): FakefillEngine {
 }
 
 // A newer engine replaces an older one left in the frame by a previous version of the extension.
-if (!globalThis.__fakefill || globalThis.__fakefill.version < 5) globalThis.__fakefill = createEngine();
+if (!globalThis.__fakefill || globalThis.__fakefill.version < 6) globalThis.__fakefill = createEngine();

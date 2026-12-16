@@ -1,6 +1,7 @@
-import { formatDate, isGeneratorId, isoWeek, parseDate, randomDate } from './generators';
-import { customGenerator, isCustomId } from '../shared/generators-list';
-import { classify, fallback, type Match } from './heuristics';
+import { formatDate, isGeneratorId, isoWeek, parseDate, pickDate } from './generators';
+import { formatFor } from './polish';
+import { customGenerator, isCustomId, isPolishId } from '../shared/generators-list';
+import { classify, fallback, wantsLocalAccount, type Match } from './heuristics';
 import { deepActiveElement, inputType, isContentEditableHost, isUsable, radioGroup, widgetKind } from './collect';
 import { enqueue, fillAriaCheckbox, fillCombobox, fillRadioGroup, type ComboChoice } from './widgets';
 import { dispatchBlur, dispatchFocus, dispatchInputAndChange, dispatchKey, setEditableText, setNativeValue } from './dom';
@@ -65,7 +66,7 @@ function dateValue(el: HTMLInputElement, type: string, match: Match | null, sess
     if (min && !max && min >= (parseDate(o.dateTo) ?? min)) o.dateTo = formatDate(new Date(min.getTime() + 365 * DAY), 'yyyy-MM-dd');
     if (max && !min && max <= (parseDate(o.dateFrom) ?? max)) o.dateFrom = formatDate(new Date(max.getTime() - 365 * DAY), 'yyyy-MM-dd');
   }
-  const d = randomDate(session.f, o);
+  const d = pickDate(session.f, o, session.identity);
   switch (type) {
     case 'date': return formatDate(d, 'yyyy-MM-dd');
     case 'datetime-local': return formatDate(d, 'yyyy-MM-dd') + 'T' + formatDate(d, 'HH:mm');
@@ -102,6 +103,18 @@ function applyPattern(el: Element, v: string, session: FillSession): string {
   return v;
 }
 
+/** A Polish number in the format the field's placeholder, length limits and pattern ask for. */
+function polishValue(el: Element, v: string, gen: string): string {
+  if (!isPolishId(gen)) return v;
+  const limits = isInput(el) || isTextArea(el) ? el : null;
+  const re = isInput(el) && el.pattern ? compilePattern(el.pattern) : null;
+  const accepts = (s: string) =>
+    !(limits && limits.maxLength > 0 && s.length > limits.maxLength) &&
+    !(limits && limits.minLength > 0 && s.length < limits.minLength) &&
+    (!re || re.test(s));
+  return formatFor(gen, v, gen === 'iban' && wantsLocalAccount(el), el.getAttribute('placeholder') ?? '', accepts);
+}
+
 function truncate(el: Element, v: string): string {
   if ((isInput(el) || isTextArea(el)) && el.maxLength > 0 && v.length > el.maxLength) {
     return v.slice(0, el.maxLength);
@@ -130,7 +143,7 @@ export function textValue(el: Element, session: FillSession, rule: RuleMatch | n
   const type = isInput(el) ? inputType(el) : '';
   let gen: string | null = null;
   const known = (id: string) => isGeneratorId(id) || (isCustomId(id) && !!customGenerator(id));
-  if (action?.kind === 'generator' && known(action.generator) && !(rule!.type === 'generator-name' && TYPED.has(type))) {
+  if (action?.kind === 'generator' && known(action.generator) && !(rule!.type === 'generator-name' && TYPED.has(type) && !isPolishId(action.generator))) {
     gen = action.generator;
   }
   // A value from user code (custom generator or code override) is used as is, even on typed inputs.
@@ -139,6 +152,9 @@ export function textValue(el: Element, session: FillSession, rule: RuleMatch | n
     const auto = gen ? null : classify(el);
     const codeFor = auto && session.hasCode(auto.generator) ? auto.generator : null;
     if (codeFor && (type === 'number' || type === 'range' || DATE_TYPES.has(type))) return truncate(el, session.value(codeFor, auto!.options, el));
+    // PESEL, NIP and REGON are digits only, so a number input can hold them.
+    const id = gen ?? auto?.generator;
+    if (type === 'number' && (id === 'pesel' || id === 'nip' || id === 'regon')) return session.value(id, undefined, el);
     if (type === 'number' || type === 'range') return numberValue(el, auto, session);
     if (DATE_TYPES.has(type)) return dateValue(el, type, auto, session);
   }
@@ -149,6 +165,7 @@ export function textValue(el: Element, session: FillSession, rule: RuleMatch | n
   if (session.hasCode(g)) return truncate(el, session.value(g, m.options, el));
   let v = session.value(g, m.options, el);
   if (singleLine) v = v.replace(/\s*\n+\s*/g, ' ');
+  v = polishValue(el, v, g);
   v = applyLength(el, v, session, g);
   v = applyPattern(el, v, session);
   return v;

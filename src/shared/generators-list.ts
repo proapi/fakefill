@@ -1,11 +1,11 @@
 /**
- * Generator definitions shared by every bundle: the 20 defaults, their options, the user's
+ * Generator definitions shared by every bundle: the defaults, their options, the user's
  * overrides and custom generators. Faker-free, so the popup, options page and background can use it.
  */
 import { tr } from './i18n';
 import type { Locale } from './storage';
 
-/** The 20 default generators, in UI order. */
+/** The default generators, in UI order. */
 export const DEFAULT_GENERATORS = [
   { id: 'fullName', label: 'Full Name' },
   { id: 'firstName', label: 'First Name' },
@@ -27,7 +27,17 @@ export const DEFAULT_GENERATORS = [
   { id: 'text', label: 'Text' },
   { id: 'dateTime', label: 'Date & time' },
   { id: 'number', label: 'Number' },
+  { id: 'pesel', label: 'PESEL' },
+  { id: 'nip', label: 'NIP' },
+  { id: 'regon', label: 'REGON' },
+  { id: 'iban', label: 'Bank Account' },
+  { id: 'idCard', label: 'ID Card' },
 ] as const;
+
+/** Polish identification numbers: the same in every data language, and a submenu in the context menu. */
+const POLISH_IDS = ['pesel', 'nip', 'regon', 'iban', 'idCard'] as const;
+export type PolishId = (typeof POLISH_IDS)[number];
+export const isPolishId = (id: string | null | undefined): id is PolishId => (POLISH_IDS as readonly string[]).includes(id ?? '');
 
 export type DefaultGeneratorId = (typeof DEFAULT_GENERATORS)[number]['id'];
 
@@ -147,14 +157,16 @@ const compact = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 /**
  * The generator a name refers to: a default's label or id, or a custom generator's full name or
  * last "/" segment, compared case-insensitively ignoring punctuation ("first_name" -> First Name).
+ * A custom generator's full name goes first: it may be older than a default of the same name.
  */
 export function findGeneratorByName(name: string): string | null {
   const k = compact(name);
   if (!k) return null;
+  const own = registry.find((g) => compact(g.name) === k);
+  if (own) return own.id;
   const d = DEFAULT_GENERATORS.find((g) => compact(g.label) === k || compact(g.id) === k);
   if (d) return d.id;
-  const c = registry.find((g) => compact(g.name) === k || compact(g.name.split('/').pop() ?? '') === k);
-  return c?.id ?? null;
+  return registry.find((g) => compact(g.name.split('/').pop() ?? '') === k)?.id ?? null;
 }
 
 /** An id, label or name of an existing generator, resolved to its id. */

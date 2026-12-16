@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><title>Polskie numery</title><link rel="stylesheet" href="fixtures.css"></head>
+<body>
+<h1>Polskie numery</h1>
+<form id="f1" onsubmit="return false">
+  <label>Imię <input id="first"></label>
+  <label>Nazwisko <input id="last"></label>
+  <label>Data urodzenia <input type="date" id="birth"></label>
+  <label>PESEL <input name="pesel" id="pesel" maxlength="11" pattern="[0-9]{11}" inputmode="numeric"></label>
+  <label>Numer PESEL (tel) <input type="tel" id="pesel-tel"></label>
+  <label>NIP <input name="nip" id="nip" maxlength="10"></label>
+  <label>NIP firmy <input id="nip-dashes" placeholder="___-___-__-__"></label>
+  <label>NIP (wzorzec) <input id="nip-pattern" pattern="\d{3}-\d{2}-\d{2}-\d{3}"></label>
+  <label>NIP (number) <input type="number" id="nip-number"></label>
+  <label>REGON <input name="regon" id="regon"></label>
+  <label>REGON (14 cyfr) <input id="regon14" minlength="14" maxlength="14"></label>
+  <label>IBAN <input name="iban" id="iban"></label>
+  <label>Numer konta bankowego <input id="account"></label>
+  <label>Powtórz numer konta <input id="account2" placeholder="00 0000 0000 0000 0000 0000 0000"></label>
+  <label>Seria i numer dowodu osobistego <input id="idcard"></label>
+  <label>Numer dowodu zakupu <input id="receipt"></label>
+</form>
+</body></html>

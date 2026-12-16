@@ -1,16 +1,17 @@
 /** Automatic recognition: picks a generator from a field's type, autocomplete token, label and attributes. */
-import { yearsAgo, type GenOptions, type GeneratorId } from './generators';
+import { isPolishId } from '../shared/generators-list';
+import { yearsAgo, type GenHints, type GeneratorId } from './generators';
 import { inputType } from './collect';
 import { isElement, isInput } from './realm';
 
 export interface Match {
   generator: GeneratorId;
-  options?: Partial<GenOptions>;
+  options?: GenHints;
   /** Where the decision came from, for debugging and the future Manage Field dialog. */
   reason: string;
 }
 
-const birthOptions = (): Partial<GenOptions> => ({ dateFrom: yearsAgo(80), dateTo: yearsAgo(18) });
+const birthOptions = (): GenHints => ({ birth: true, dateFrom: yearsAgo(80), dateTo: yearsAgo(18) });
 
 const AUTOCOMPLETE: Record<string, GeneratorId> = {
   name: 'fullName',
@@ -38,7 +39,7 @@ const AUTOCOMPLETE: Record<string, GeneratorId> = {
   url: 'url',
 };
 
-function autocompleteNumber(token: string): Partial<GenOptions> | null {
+function autocompleteNumber(token: string): GenHints | null {
   const year = new Date().getFullYear();
   switch (token) {
     case 'bday-day': return { numberMin: 1, numberMax: 28 };
@@ -73,10 +74,15 @@ export function normalize(s: string): string {
     .trim();
 }
 
-type Rule = [GeneratorId, RegExp, (() => Partial<GenOptions>)?];
+type Rule = [GeneratorId, RegExp, (() => GenHints)?];
 
 /** Keyword rules (EN + PL), first match wins, so specific rules come before generic ones. */
 const RULES: Rule[] = [
+  ['pesel', /\bpesel\b/],
+  ['nip', /\b(nip|numer identyfikacji podatkowej)\b/],
+  ['regon', /\bregon\b/],
+  ['iban', /\b(iban|nrb|bank account|(nr|numer|numeru) (konta|rachunku)|(konto|konta) bankowe(go)?|rachun(ek|ku) bankow(y|ego))\b/],
+  ['idCard', /\b(id card|identity card|(nr|numer|numeru) dowodu(?! (zakupu|sprzedazy|wplaty|dostawy|rejestracyjnego))|dowod(u)? osobist(y|ego))\b/],
   ['email', /\b(e ?mail|mail|correo)\b/],
   ['password', /\b(pass ?word|passwd|pass|pwd|haslo|hasla)\b/],
   ['username', /\b(user ?name|user ?id|login|nick ?name|nick|uzytkownik|uzytkownika)\b/],
@@ -169,6 +175,12 @@ export function keywordMatch(el: Element): Match | null {
   return null;
 }
 
+/** An account-number field that wants the 26 digits without "PL". */
+export function wantsLocalAccount(el: Element): boolean {
+  const text = sources(el).map(([, s]) => s).join(' ');
+  return !/\biban\b/.test(text) && /\b(nrb|konta|konto|rachunku|rachunek)\b/.test(text);
+}
+
 const DATE_TYPES = new Set(['date', 'datetime-local', 'month', 'week', 'time']);
 
 /** The generator for a text-like field, or null when nothing recognises it (use fallback()). */
@@ -182,12 +194,17 @@ export function classify(el: Element): Match | null {
   if (type === 'number' || type === 'range') {
     const ac = autocompleteMatch(el);
     const kw = ac?.generator === 'number' ? ac : keywordMatch(el);
+    if (type === 'number' && isPolishId(kw?.generator)) return kw!;
     return { generator: 'number', options: kw?.generator === 'number' ? kw.options : undefined, reason: 'type' };
   }
   if (type === 'color') return { generator: 'color', reason: 'type' };
   if (type === 'email') return { generator: 'email', reason: 'type' };
   if (type === 'password') return { generator: 'password', reason: 'type' };
-  if (type === 'tel') return { generator: 'phone', reason: 'type' };
+  if (type === 'tel') {
+    // Also used for other numbers, to get a numeric keypad.
+    const kw = autocompleteMatch(el) ? null : keywordMatch(el);
+    return isPolishId(kw?.generator) ? kw! : { generator: 'phone', reason: 'type' };
+  }
   if (type === 'url') return { generator: 'url', reason: 'type' };
   return autocompleteMatch(el) ?? keywordMatch(el);
 }
