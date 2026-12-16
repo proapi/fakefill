@@ -6,7 +6,7 @@ import { fakerFor } from './generators';
 import { fieldsForScope, isUsable, isVisible } from './collect';
 import { fillElements, type FillCtx } from './filler';
 import { classify, fallback } from './heuristics';
-import { openManageDialog } from './manage';
+import { manageField } from './manage';
 import { fieldInfo, findRule, ruleUpdateFor } from './rules';
 import { countMatches, uniqueSelector } from './selectors';
 import { FillSession, type SessionType } from './session';
@@ -65,7 +65,7 @@ function createEngine(): FakefillEngine {
   const scoped = (scope: FillScope, target: Element | null, ctx: FillContext) => fieldsForScope(scope, target, settingsOf(ctx));
 
   return {
-    version: 6,
+    version: 7,
     idle: () => widgetsIdle().then(() => undefined),
     fill: (scope, target, ctx = {}) => run(scope, scoped(scope, target, ctx), ctx),
     fillFields: (fields, ctx = {}) => {
@@ -85,7 +85,7 @@ function createEngine(): FakefillEngine {
     ruleUpdateFor: (target, action, ctx = {}) => ruleUpdateFor(target, action, ctx.rules ?? emptyRules(), hrefOf(ctx)),
     manage: (target, opts) => {
       setCustomGenerators(opts.generators?.custom);
-      void openManageDialog(target, opts);
+      void manageField(target, opts);
     },
     uniqueSelector,
     countMatches: (selector, type) => countMatches(selector, type),
@@ -96,4 +96,4 @@ function createEngine(): FakefillEngine {
 }
 
 // A newer engine replaces an older one left in the frame by a previous version of the extension.
-if (!globalThis.__fakefill || globalThis.__fakefill.version < 6) globalThis.__fakefill = createEngine();
+if (!globalThis.__fakefill || globalThis.__fakefill.version < 7) globalThis.__fakefill = createEngine();

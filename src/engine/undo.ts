@@ -1,11 +1,25 @@
 import { dispatchInputAndChange, setNativeChecked, setNativeValue } from './dom';
+import { widgetKind } from './collect';
 import { isHTMLElement, isInput, isSelect, isTextArea } from './realm';
+import { checked, checkedRadio, enqueue, pointerClick, restoreCombobox, type ComboState } from './widgets';
 
 export type UndoEntry =
   | { kind: 'value'; el: HTMLInputElement | HTMLTextAreaElement; value: string }
   | { kind: 'checked'; el: HTMLInputElement; checked: boolean }
   | { kind: 'select'; el: HTMLSelectElement; selected: boolean[] }
-  | { kind: 'editable'; el: HTMLElement; html: string };
+  | { kind: 'editable'; el: HTMLElement; html: string }
+  | { kind: 'aria-radio'; el: Element; radio: Element | null }
+  | { kind: 'aria-checked'; el: Element; checked: boolean }
+  /** `state` is filled in when the queued fill opens the list; null: the fill changed nothing. */
+  | { kind: 'combobox'; el: Element; state: ComboState | null };
+
+export function widgetSnapshot(el: Element): UndoEntry {
+  switch (widgetKind(el)) {
+    case 'radiogroup': return { kind: 'aria-radio', el, radio: checkedRadio(el) };
+    case 'checkbox': return { kind: 'aria-checked', el, checked: checked(el) };
+    default: return { kind: 'combobox', el, state: null };
+  }
+}
 
 export function snapshot(el: Element): UndoEntry | null {
   if (isInput(el)) {
@@ -18,7 +32,7 @@ export function snapshot(el: Element): UndoEntry | null {
   return null;
 }
 
-/** Restores snapshots, firing the same events as a fill. Returns the number of fields changed back. */
+/** Restores snapshots, firing the same events as a fill (comboboxes: queued). Returns the number of fields changed back. */
 export function restore(entries: UndoEntry[]): number {
   let changed = 0;
   const radiosToClear: HTMLInputElement[] = [];
@@ -55,6 +69,26 @@ export function restore(entries: UndoEntry[]): number {
         if (e.el.innerHTML === e.html) break;
         e.el.innerHTML = e.html;
         e.el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+        changed++;
+        break;
+      case 'aria-radio': {
+        // With none chosen before: click the chosen one again, which unselects it where that is possible.
+        const now = checkedRadio(e.el);
+        const click = e.radio ?? now;
+        if (now === e.radio || !click?.isConnected) break;
+        pointerClick(click);
+        changed++;
+        break;
+      }
+      case 'aria-checked':
+        if (checked(e.el) === e.checked) break;
+        pointerClick(e.el);
+        changed++;
+        break;
+      case 'combobox':
+        void enqueue(async () => {
+          if (e.state && e.el.isConnected) await restoreCombobox(e.el, e.state);
+        });
         changed++;
         break;
     }

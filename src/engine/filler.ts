@@ -5,8 +5,8 @@ import { classify, fallback, wantsLocalAccount, type Match } from './heuristics'
 import { deepActiveElement, inputType, isContentEditableHost, isUsable, radioGroup, widgetKind } from './collect';
 import { enqueue, fillAriaCheckbox, fillCombobox, fillRadioGroup, type ComboChoice } from './widgets';
 import { dispatchBlur, dispatchFocus, dispatchInputAndChange, dispatchKey, setEditableText, setNativeValue } from './dom';
-import { findRule, isOptionField, type RuleMatch } from './rules';
-import { snapshot } from './undo';
+import { findRule, takesOptionRules, takesTextRules, type RuleMatch } from './rules';
+import { snapshot, widgetSnapshot } from './undo';
 import type { FillSession } from './session';
 import type { Action, FieldRules, OptionAction, TextAction } from '../shared/rules';
 import type { FillScope } from '../shared/types';
@@ -217,12 +217,10 @@ function fillText(el: Element, value: string, keyEvents = false): void {
 function ruleFor(el: Element, ctx: FillCtx): RuleMatch | null {
   if (ctx.forced) {
     const a = ctx.forced;
-    if (isOptionField(el)) {
-      const isOption = a.kind === 'random' || a.kind === 'value' || a.kind === 'checked' || a.kind === 'ignore';
-      return isOption ? { type: 'option', rule: undefined as never, action: a as OptionAction } : null;
-    }
+    const isOption = a.kind === 'random' || a.kind === 'value' || a.kind === 'checked' || a.kind === 'ignore';
+    if (isOption && takesOptionRules(el)) return { type: 'option', rule: undefined as never, action: a as OptionAction };
     const isText = a.kind === 'generator' || a.kind === 'static' || a.kind === 'ignore';
-    return isText ? { type: 'unnamed', rule: undefined as never, action: a as TextAction } : null;
+    return isText && takesTextRules(el) ? { type: 'unnamed', rule: undefined as never, action: a as TextAction } : null;
   }
   return findRule(el, ctx.rules, ctx.href);
 }
@@ -241,10 +239,12 @@ function widgetChoice(el: Element, rule: RuleMatch | null, session: FillSession)
 
 /**
  * ARIA widgets (custom selects, radio groups, checkboxes). Comboboxes are queued: they open a popup
- * and wait for it. Not recorded for undo: restoring their DOM would fight the framework that owns it.
+ * and wait for it. Undo goes through the widget as well, because the framework owns its DOM.
  */
 function fillWidget(el: Element, session: FillSession, rule: RuleMatch | null, ctx: FillCtx): boolean {
   const kind = widgetKind(el);
+  const undo = widgetSnapshot(el);
+  session.entries.push(undo);
   if (kind === 'checkbox') {
     const a = rule?.action;
     const want = a?.kind === 'checked' ? a.checked : el.getAttribute('aria-required') === 'true' || session.f.datatype.boolean();
@@ -253,7 +253,9 @@ function fillWidget(el: Element, session: FillSession, rule: RuleMatch | null, c
   if (kind === 'radiogroup') return fillRadioGroup(el, widgetChoice(el, rule, session));
   const choice = widgetChoice(el, rule, session);
   void enqueue(async () => {
-    const done = await fillCombobox(el, choice);
+    const done = await fillCombobox(el, choice, (state) => {
+      if (undo.kind === 'combobox') undo.state = state;
+    });
     // A free-text combobox (no list showed up): type a value like any input.
     if (!done && isInput(el) && el.isConnected) {
       const snap = snapshot(el);

@@ -13,10 +13,11 @@ import {
 } from '../shared/rules';
 import { setUiLanguage, t, type Text } from '../shared/i18n';
 import type { ManageOptions } from '../shared/types';
-import { OWN_UI_TAG } from './collect';
+import { OWN_UI_TAG, widgetKind } from './collect';
 import { fieldInfo, findRule, newLocator, refOf } from './rules';
 import { countMatches, matchesSelector } from './selectors';
 import { isHTMLElement } from './realm';
+import { comboboxOptions, enqueue } from './widgets';
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -62,10 +63,16 @@ function actionKey(a: Action | null): string {
   }
 }
 
-export function openManageDialog(target: Element, opts: ManageOptions): HTMLElement {
+/** Opens the dialog; a combobox is opened first to read its options. */
+export async function manageField(target: Element, opts: ManageOptions): Promise<void> {
+  if (widgetKind(target) !== 'combobox') return void openManageDialog(target, opts);
+  await enqueue(async () => openManageDialog(target, opts, await comboboxOptions(target)));
+}
+
+export function openManageDialog(target: Element, opts: ManageOptions, listed?: string[]): HTMLElement {
   setUiLanguage(opts.uiLanguage);
   document.querySelector(OWN_UI_TAG)?.remove();
-  const info = fieldInfo(target, opts.rules, opts.href);
+  const info = fieldInfo(target, opts.rules, opts.href, listed);
   const existing = findRule(target, opts.rules, opts.href);
   const existingLocator: Locator | null = existing && (existing.type === 'unnamed' || existing.type === 'option') ? existing.rule : null;
   const loc = existingLocator ?? newLocator(target, opts.href);
@@ -84,6 +91,10 @@ export function openManageDialog(target: Element, opts: ManageOptions): HTMLElem
       generatorChoices().map((g) => '<option value="g:' + esc(g.id) + '">' + esc(g.label) + '</option>').join('') +
       '</optgroup><option value="static">' + T('Static text') + '</option><option value="ignore">' + T('Ignore field') + '</option>';
   }
+  // The option an existing rule picks; a static text rule does the same for a widget.
+  const a = existing?.action;
+  const picked = a?.kind === 'value' ? a.value : isOption && a?.kind === 'static' ? a.text : null;
+  if (picked && !info.options.some((o) => o.value === picked)) info.options.push({ value: picked, label: picked });
   const choices = info.options.map((o) => '<option value="' + esc(o.value) + '">' + esc(o.label) + '</option>').join('');
 
   const host = document.createElement(OWN_UI_TAG);
@@ -132,7 +143,10 @@ export function openManageDialog(target: Element, opts: ManageOptions): HTMLElem
 
   actionSel.value = actionKey(existing?.type === 'generator-name' ? null : existing?.action ?? null);
   if (existing?.action.kind === 'static') staticInput.value = existing.action.text;
-  if (existing?.action.kind === 'value') choiceSel.value = existing.action.value;
+  if (picked !== null) {
+    actionSel.value = 'value';
+    choiceSel.value = picked;
+  }
   const initialTarget = existing?.type === 'unnamed' || !info.name ? 'unnamed' : 'named';
   targetRadios.forEach((r) => (r.checked = r.value === initialTarget));
   url.value = loc.url;

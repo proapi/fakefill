@@ -19,10 +19,11 @@ import {
   type UnnamedRule,
 } from '../shared/rules';
 import type { FieldInfo } from '../shared/types';
-import { radioGroup } from './collect';
+import { radioGroup, widgetKind } from './collect';
 import { classify, fallback } from './heuristics';
 import { looksGenerated, matchesSelector, uniqueSelector } from './selectors';
 import { isInput, isSelect } from './realm';
+import { radioItems, radioLabel } from './widgets';
 
 export type RuleMatch =
   | { type: 'unnamed'; rule: UnnamedRule; action: TextAction }
@@ -33,6 +34,12 @@ export type RuleMatch =
 export function isOptionField(el: Element): el is HTMLSelectElement | HTMLInputElement {
   return isSelect(el) || (isInput(el) && (el.type === 'checkbox' || el.type === 'radio'));
 }
+
+/** Fields that option rules apply to: native option fields and ARIA widgets. */
+export const takesOptionRules = (el: Element): boolean => isOptionField(el) || widgetKind(el) !== null;
+
+/** Comboboxes take both kinds of rule: many are text fields with suggestions. */
+export const takesTextRules = (el: Element): boolean => !takesOptionRules(el) || widgetKind(el) === 'combobox';
 
 /** A generator whose name equals the field's name ("email", "first_name" -> First Name; custom names too). */
 export const generatorByName = findGeneratorByName;
@@ -55,12 +62,13 @@ function byPriority<T extends Locator>(list: T[]): T[] {
 const locatorMatches = (el: Element, r: Locator, href: string) =>
   urlMatches(r, href) && matchesSelector(el, r.selector, r.selectorType);
 
-/** Rule priority: option rules for option fields; else unnamed (by priority), named, generator names. */
+/** Rule priority: option rules for option fields and widgets; else unnamed (by priority), named, generator names. */
 export function findRule(el: Element, rules: FieldRules = emptyRules(), href: string = location.href): RuleMatch | null {
-  if (isOptionField(el)) {
+  if (takesOptionRules(el)) {
     const candidates = isInput(el) && el.type === 'radio' ? radioGroup(el) : [el];
     const hit = byPriority(rules.option).find((r) => candidates.some((c) => locatorMatches(c, r, href)));
-    return hit ? { type: 'option', rule: hit, action: hit.action } : null;
+    if (hit) return { type: 'option', rule: hit, action: hit.action };
+    if (isOptionField(el)) return null;
   }
   const unnamed = byPriority(rules.unnamed).find((r) => locatorMatches(el, r, href));
   if (unnamed) return { type: 'unnamed', rule: unnamed, action: unnamed.action };
@@ -104,8 +112,8 @@ export function ruleUpdateFor(el: Element, action: Action | null, rules: FieldRu
   const optionKind = action.kind === 'random' || action.kind === 'value' || action.kind === 'checked';
   const textKind = action.kind === 'generator' || action.kind === 'static';
   // A generator for a select, or "Checked" for a text field: nothing sensible to store.
-  if ((isOptionField(el) && textKind) || (!isOptionField(el) && optionKind)) return {};
-  if (isOptionField(el)) {
+  if ((textKind && !takesTextRules(el)) || (optionKind && !takesOptionRules(el))) return {};
+  if (optionKind || !takesTextRules(el)) {
     const loc = existing?.type === 'option' ? locatorOf(existing.rule) : newLocator(el, href);
     return { remove, add: { type: 'option', rule: { ...loc, action: action as OptionAction } } };
   }
@@ -119,6 +127,7 @@ export function ruleUpdateFor(el: Element, action: Action | null, rules: FieldRu
 export function describeField(el: Element): string {
   let s = '<' + el.localName;
   if (isInput(el)) s += ' type="' + el.type + '"';
+  else if (widgetKind(el)) s += ' role="' + (el.getAttribute('role') ?? '') + '"';
   const name = el.getAttribute('name');
   if (name) s += ' name="' + name + '"';
   else if (el.id) s += ' id="' + el.id + '"';
@@ -137,12 +146,18 @@ function optionChoices(el: Element): { value: string; label: string }[] {
       return { value: r.value, label: label || r.value };
     });
   }
+  if (widgetKind(el) === 'radiogroup') return radioItems(el).map(radioLabel).filter(Boolean).map((s) => ({ value: s, label: s }));
   return [];
 }
 
-export function fieldInfo(el: Element, rules: FieldRules = emptyRules(), href: string = location.href): FieldInfo {
+/**
+ * `listed`: the options of a combobox, when the caller opened it to look (the Manage field dialog).
+ * Otherwise an input combobox counts as a text field, since it may be one with suggestions.
+ */
+export function fieldInfo(el: Element, rules: FieldRules = emptyRules(), href: string = location.href, listed?: string[]): FieldInfo {
   const m = findRule(el, rules, href);
-  const option = isOptionField(el);
+  const combobox = widgetKind(el) === 'combobox';
+  const option = combobox ? (listed ? listed.length > 0 : !isInput(el)) : takesOptionRules(el);
   return {
     kind: option ? 'option' : 'text',
     description: describeField(el),
@@ -151,7 +166,7 @@ export function fieldInfo(el: Element, rules: FieldRules = emptyRules(), href: s
     ruleName: m?.type === 'named' ? m.rule.name : '',
     auto: option ? t('Random') : generatorTitle((classify(el) ?? fallback(el)).generator),
     name: option ? null : preferredName(el),
-    options: optionChoices(el),
-    checkbox: isInput(el) && el.type === 'checkbox',
+    options: combobox ? (listed ?? []).map((s) => ({ value: s, label: s })) : optionChoices(el),
+    checkbox: (isInput(el) && el.type === 'checkbox') || widgetKind(el) === 'checkbox',
   };
 }

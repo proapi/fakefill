@@ -48,4 +48,6 @@ Serve the fixtures with `npm run fixtures` (http://127.0.0.1:5179), build with `
 
 ## Widgets
 - [ ] widgets-react.html (React Select, MUI Select, MUI Autocomplete), widgets-vue.html (Vuetify) and aria.html (Google Forms / Angular Material style) fill on form/page fill; every popup closes again.
+- [ ] ⌘ + double-click on a React Select, MUI and Vuetify select fills it; a plain click still opens it.
+- [ ] Right-click a widget → Manage field… lists its options; "Specific option" is used by the next fill. Undo puts the old choice back.
 - [ ] Real Google Forms: a page fill picks radio, checkbox and dropdown answers.

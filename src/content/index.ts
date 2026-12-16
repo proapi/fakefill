@@ -7,7 +7,7 @@
 import { api } from '../shared/api';
 import { comboMatches, defaultData, loadData, matchesModifiers, migrate, pageLoadApplies, saveData, STORAGE_KEY, type Shortcut, type StoredData } from '../shared/storage';
 import { applyUpdate, type Action, type RulesUpdate } from '../shared/rules';
-import { adoptedFrameDocument, collectDeep, deepActiveElement, formOf, isFillable, isOwnUi, resolveField } from '../engine/collect';
+import { adoptedFrameDocument, collectDeep, deepActiveElement, formOf, isFillable, isOwnUi, resolveField, widgetKind } from '../engine/collect';
 import type { CommandName, ContentState, FakefillEngine, FillContext, FillScope, MenuMessage } from '../shared/types';
 import { isElement } from '../engine/realm';
 
@@ -70,6 +70,19 @@ function init(): void {
     doc.addEventListener('mousedown', (e) => {
       if (active() && e.detail === 2 && scopeFor(e) && fieldOf(e)) e.preventDefault();
     }, true);
+
+    // A widget must not react to the clicks of our double-click: its list would open and cover it, or
+    // a checkbox would flip. pointerdown isn't cancelled, because that would cancel the mouse events.
+    for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'] as const) {
+      doc.addEventListener(type, (e) => {
+        // Without modifiers (a possible setting) this would disable the widget altogether.
+        if (!active() || e.button !== 0 || !(e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) || !scopeFor(e)) return;
+        const field = fieldOf(e);
+        if (!field || !widgetKind(field)) return;
+        e.stopImmediatePropagation();
+        if (type !== 'pointerdown') e.preventDefault();
+      }, true);
+    }
 
     doc.addEventListener('dblclick', (e) => {
       if (!active()) return;

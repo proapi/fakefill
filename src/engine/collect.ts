@@ -60,6 +60,36 @@ export function isFillable(el: Element): boolean {
 
 const WIDGET_SELECTOR = '[role=combobox],[aria-haspopup=listbox],[role=listbox][aria-expanded],[role=radiogroup],[role=checkbox],[role=switch]';
 
+const PART_SELECTOR = 'input, textarea, select, [contenteditable], ' + WIDGET_SELECTOR;
+
+/**
+ * The box a combobox is drawn in: its value, chips, arrow and clear button are often siblings of the
+ * role=combobox element (React Select). The largest of a few ancestors that holds no other field.
+ */
+export function widgetBox(el: Element): Element {
+  let box = el;
+  for (let n = el.parentElement, i = 0; n && i < 6 && !n.matches('form, fieldset, label, table, tr, body, [role=dialog]'); n = n.parentElement, i++) {
+    const others = Array.from(n.querySelectorAll(PART_SELECTOR)).some(
+      (f) => f !== el && !f.contains(el) && !el.contains(f) && !f.closest('[role=listbox]') && isFillable(f) && isUsable(f),
+    );
+    if (others) break;
+    box = n;
+  }
+  return box;
+}
+
+/** A combobox whose box was clicked beside the combobox element itself (its value, arrow or padding). */
+function comboboxAround(target: Element): Element | null {
+  if (target.closest('[role=listbox],[role=option]')) return null;
+  for (let n: Element | null = target, i = 0; n && i < 6; n = n.parentElement, i++) {
+    if (n.matches('form, fieldset, label, table, tr, body')) return null;
+    const combo = Array.from(n.querySelectorAll(WIDGET_SELECTOR)).find((w) => widgetKind(w) === 'combobox');
+    // A taller box is more likely a section of the page with one combobox in it.
+    if (combo) return n.getBoundingClientRect().height <= 120 && widgetBox(combo).contains(target) ? combo : null;
+  }
+  return null;
+}
+
 /** The field an event target belongs to (e.g. the contenteditable host for a click on its child). */
 export function resolveField(target: EventTarget | null | undefined): Element | null {
   if (!(isElement(target)) || isOwnUi(target)) return null;
@@ -71,7 +101,8 @@ export function resolveField(target: EventTarget | null | undefined): Element | 
   for (let n: Element | null = target.closest('[contenteditable]'); n && editableAttr(n); n = n.parentElement?.closest('[contenteditable]') ?? null) {
     host = n;
   }
-  return host && isFillable(host) ? host : null;
+  if (host) return isFillable(host) ? host : null;
+  return comboboxAround(target);
 }
 
 export function isUsable(el: Element): boolean {
