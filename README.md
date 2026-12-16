@@ -41,8 +41,6 @@ npm run fixtures     # serve test-pages/ on http://127.0.0.1:5179 for manual tes
 Run `npm run app` again after changing the code. The installed app is a different extension to Safari than the temporary one, with its own storage: move your data with Options → Backup, then remove the temporary one.
 The Xcode project lists the files of `dist/` one by one; the script stops if a new one is missing from it.
 
-**iPhone/iPad** (compiles, not tried on a device): open `xcode/Fakefill/Fakefill.xcodeproj`, run `npm run build`, choose the "Fakefill (iOS)" scheme and your device, set your team for both iOS targets, and Run. Fills work from the popup; iOS Safari has no context menu for extensions. With a free Apple ID the app stops working after 7 days and has to be run again.
-
 ## Load temporarily in Safari
 
 1. Safari → Settings → Advanced → turn on "Show features for web developers".

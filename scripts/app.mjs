@@ -67,12 +67,12 @@ execFileSync(process.execPath, ['scripts/build.mjs'], { stdio: 'inherit' });
 // The project lists dist/ files one by one, so a new file has to be added to it.
 const project = readFileSync(PROJECT + '/project.xcproj', 'utf8');
 const unlisted = readdirSync('dist').filter((f) => !f.endsWith('.map') && !f.startsWith('.') && !project.includes('dist/' + f + '"'));
-if (unlisted.length) fail('Not in the Xcode project: ' + unlisted.join(', ') + '.\nAdd them to "Shared (Extension)/Resources" for both extension targets.');
+if (unlisted.length) fail('Not in the Xcode project: ' + unlisted.join(', ') + '.\nAdd them to "Fakefill Extension/Resources", for the Fakefill Extension target.');
 
 const { version } = JSON.parse(readFileSync('dist/manifest.json', 'utf8'));
 console.log('\nBuilding Fakefill ' + version + (unsigned ? ' (unsigned)' : '') + '…');
 const built = spawnSync('xcodebuild', [
-  '-project', PROJECT, '-scheme', 'Fakefill (macOS)', '-configuration', 'Release', '-destination', 'generic/platform=macOS',
+  '-project', PROJECT, '-scheme', 'Fakefill', '-configuration', 'Release', '-destination', 'generic/platform=macOS',
   '-derivedDataPath', 'build/xcode', '-quiet', ...signing, 'MARKETING_VERSION=' + version, 'CURRENT_PROJECT_VERSION=' + version, 'build',
 ], { stdio: 'inherit' });
 if (built.status !== 0) fail('xcodebuild failed.');

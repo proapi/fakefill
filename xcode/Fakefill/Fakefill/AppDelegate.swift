@@ -1,6 +1,6 @@
 //
 //  AppDelegate.swift
-//  macOS (App)
+//  Fakefill
 //
 //  Created by Michał Pawelski on 16.12.2026.
 //
