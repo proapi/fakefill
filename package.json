@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:e2e": "node scripts/build.mjs && node scripts/build-fixtures.mjs && playwright test",
     "fixtures": "node scripts/build-fixtures.mjs && node scripts/serve.mjs 5179",
-    "icons": "node scripts/icons.mjs"
+    "icons": "node scripts/icons.mjs",
+    "app": "node scripts/app.mjs"
   },
   "devDependencies": {
     "@emotion/react": "^11.14.0",

@@ -13,8 +13,9 @@ const ROOT = 'fakefill';
 type Ctx = chrome.contextMenus.CreateProperties['contexts'];
 type MenusApi = typeof chrome.contextMenus;
 
-// Safari exposes both `menus` and `contextMenus`; prefer the standard one.
+// Safari exposes both `menus` and `contextMenus`; prefer the standard one. Safari on iOS has neither.
 const menus = ((api as unknown as { menus?: MenusApi }).menus ?? api.contextMenus) as MenusApi;
+const hasMenus = !!menus;
 
 let menuQueue: Promise<void> = Promise.resolve();
 
@@ -58,6 +59,7 @@ function addCustomGenerators(
 }
 
 function rebuildMenus(data: StoredData): void {
+  if (!hasMenus) return;
   menuQueue = menuQueue.then(async () => {
     const errors: string[] = [];
     let created = 0;
@@ -123,7 +125,7 @@ api.storage.onChanged.addListener((changes, area) => {
   if (area === 'local' && changes[STORAGE_KEY]) applySettings(migrate(changes[STORAGE_KEY].newValue));
 });
 
-menus.onClicked.addListener((info, tab) => {
+if (hasMenus) menus.onClicked.addListener((info, tab) => {
   if (tab?.id == null) return;
   const id = String(info.menuItemId);
   const msg = (id.startsWith('gen:') ? { action: 'generator', generator: id.slice(4) } : { action: id }) as MenuMessage;
