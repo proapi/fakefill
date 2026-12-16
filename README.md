@@ -1,61 +1,114 @@
 # Fakefill
 
-A Safari Web Extension for local use that fills inputs and forms with fake data. The plan is in [TODO.md](TODO.md).
+Fakefill is a Safari extension for macOS that fills forms with realistic fake data. Hold ⌘ and double-click a field to fill it, or ⌘⇧ and double-click to fill its whole form. It is made for developers and testers who are tired of typing "asdf" into the same sign-up form.
 
-- **⌘ + double-click** a field: fill that field
-- **⌘ + ⇧ + double-click** a field: fill its form
-- **Toolbar button**: fill the focused input, its form or the whole page; undo the last fill; pick the generator for the focused field. What the button does is configurable.
-- **Right-click a field → Fakefill**: pick a generator (it's remembered for that field), fill the form, page or selected fields, open "Manage field…", undo
-- **Keyboard**: ⌃⇧1 to fill the field, ⌃⇧2 the form, ⌃⇧3 the page, ⌃⇧4 to manage the field (if Safari honours extension commands), plus 10 configurable shortcuts in Options → Settings
-- **Rules** (Options → Fields): named rules match a field's name/id on any site. Unnamed rules match page URL (or RegEx) + CSS/XPath selector; in CSS, `a >> b` steps into a shadow root.
-- **Generators** (Options → Generators): change a default's options or language, replace it with your own JavaScript, add code that runs before/after it, or add custom generators (`Shop/Coupon` nests in the context menu). Code is a function body that returns the value and gets `fakeData`, `faker` and `element`. A field named like a generator uses it.
-- **Polish numbers**: PESEL, NIP, REGON, bank account (IBAN, or 26 digits without "PL") and ID card, with correct check digits and in the format the field asks for (placeholder, length, pattern). PESEL agrees with the birth date and the sex of the generated person. The numbers are random, so one can belong to a real person or company.
-- **Payment cards**: "Card Number" gives one of the published Visa/Mastercard test numbers, which payment providers accept in test mode only. Expiry date, CVC and cardholder fields are recognised too.
-- **Fill on page load** (Options → Settings): fill pages matching a URL list (whitelist or blacklist, prefix with `*` or RegEx), optionally also fields added later.
-- **Custom widgets**: ARIA comboboxes (React Select, MUI Select/Autocomplete, Vuetify, Angular Material, Google Forms dropdowns) are opened and an option is clicked; ARIA radio groups and checkboxes are clicked. Multi-selects get 1-3 options, replaced by the next fill. "Manage field" lists a widget's options (it opens the list briefly), and option rules, undo and ⌘ + double-click work as for native fields. Undo can't empty a widget that offers no way to clear it.
-- **Datasets** (Options → Datasets): import CSV tables and read them in generator code with `fakeData.getDatasetValue('People', 'email')`; within one fill all columns come from the same row.
-- **Interface in English and Polish** (Options → Settings → Interface language; follows Safari's language by default). Separate from the data language.
-- **Backup** (Options → Backup): export generators, fields, datasets and settings as JSON; import by merging or overwriting.
+<img src="docs/images/filled-form.png" width="620" alt="A sign-up form filled by Fakefill: name, matching email address, phone, company, address, birth date and message">
 
-### Custom code: `fakeData`
+Everything runs on your Mac. Fakefill makes no network requests and collects nothing.
 
-`getGeneratorValue(name)`, `getLastGeneratedValue(name)` (e.g. a confirm field), `getFakeValue(fieldName)`, `fillElement(el)`, `getGeneratorMatchForElement(el)`, `getUniqueSelector(el)`, `triggerInputChangeEvent(el, eventName?)`, `getFillSessionId()`, `getFillSessionType()` (single · form · page · multiple-fields · preview), `getCurrentGeneratorLabel()`, `getDatasetValue(dataset, column)` (column by name or 0-based index). Code must return synchronously. On pages it runs in the extension's isolated world with `new Function`, which the page's CSP doesn't block; the options page's Test button (where eval is forbidden) runs it in the bundled [sval](https://github.com/Siubaak/sval) interpreter.
+## Features
+
+- **Recognises fields by itself**, from their type, label, name, placeholder and `autocomplete` attribute, in English and Polish.
+- **One person per fill.** Name, email and username belong together, password and "confirm password" match, and email addresses use `example.com`-style domains that reach nobody.
+- **Works with modern pages**: React, Vue, shadow DOM, iframes, fields added later, and custom dropdowns such as React Select, MUI and Vuetify.
+- **Rules for the fields it guesses wrong**: pick a generator, a fixed text or "ignore" for a field, by name on every site or by URL and selector.
+- **Your own generators** in JavaScript, with [Faker](https://fakerjs.dev) built in, and your own CSV data.
+- **Polish numbers** (PESEL, NIP, REGON, bank account, ID card) with correct check digits, and **test payment cards**.
+- **Undo**, a right-click menu, configurable keyboard shortcuts, and filling on page load for the sites you choose.
+- Generated data and the interface are available in English and Polish.
+
+<p>
+<img src="docs/images/popup.png" width="200" alt="The toolbar popup with Fill input, Fill form, Fill entire page and Undo buttons">
+<img src="docs/images/manage-field.png" width="480" alt="The Manage field dialog, setting a fixed text for one field">
+</p>
+
+## Install
+
+Fakefill isn't in the App Store, so you build it yourself. You need a Mac with Safari and [Node.js](https://nodejs.org) 22.12 or later. Download or clone this repository, open a terminal in its folder and choose one of the two ways.
+
+### Permanently, as an app
+
+This also needs Xcode and an Apple ID. A free Apple ID is enough.
+
+1. In Xcode → Settings → Accounts, add your Apple ID.
+2. Build and install:
+
+   ```sh
+   npm install
+   npm run app
+   ```
+
+   This builds the extension, signs it with your Apple ID's team, puts `Fakefill.app` in `/Applications` and opens it.
+3. In Safari → Settings → Extensions, turn on Fakefill.
+4. Choose **Always Allow on Every Website**, or allow only the sites you want. Fakefill does nothing on a page until it is allowed there.
+
+To update, get the new version of the code and run `npm install` and `npm run app` again. Your settings stay.
+
+### Temporarily, without Xcode
+
+Safari removes a temporary extension when it quits, or after 24 hours.
+
+1. Build the extension into `dist/`:
+
+   ```sh
+   npm install
+   npm run build
+   ```
+
+2. In Safari → Settings → Advanced, turn on **Show features for web developers**.
+3. In the Developer tab that appears, turn on **Allow unsigned extensions**.
+4. In the same tab, click **Add Temporary Extension…** and choose the `dist` folder.
+5. Allow Fakefill on websites, as in step 4 above.
+
+Something not working? See [Troubleshooting](docs/user-guide.md#troubleshooting).
+
+## Use
+
+| To do this | Do this |
+|---|---|
+| Fill one field | ⌘ + double-click it, or ⌃⇧1 when it is focused |
+| Fill its form | ⌘⇧ + double-click any of its fields, or ⌃⇧2 |
+| Fill the whole page | Toolbar button → **Fill entire page**, or ⌃⇧3 |
+| Choose what a field gets | Right-click it → **Fakefill** → a generator. Fakefill remembers it for that field. |
+| Set a fixed text, or skip a field | Right-click it → **Fakefill** → **Manage field…**, or ⌃⇧4 |
+| Undo | Toolbar button → **Undo last fill** |
+
+The [user guide](docs/user-guide.md) covers rules, generators, datasets, settings and backups. [Custom code](docs/custom-code.md) shows how to write generators.
+
+## Privacy and security
+
+- Fakefill makes no network requests. Settings, rules and datasets are kept in Safari's storage for the extension, on your Mac.
+- It asks for access to websites because it has to read a form to recognise its fields, and write to fill them. A small script runs on the pages you allow, and the fill engine loads when you first use it there.
+- Generator code that you write, or import in a backup, runs with access to the page being filled. Import only backups you trust.
+- Generated Polish numbers are random but valid, so one can belong to a real person or company. Use them in test systems only.
+
+## Limits
+
+- It is tested on Safari 27 and macOS 27. It is compiled for Safari 16 and later, but nobody has checked older versions.
+- Safari on iPhone and iPad isn't supported.
+- A page fill can't see into closed shadow roots.
+- Undo can't empty a custom dropdown that has no clear button.
+
+More in [Known limits](docs/user-guide.md#known-limits).
 
 ## Develop
 
 ```sh
 npm install
-npm run build        # -> dist/
-npm run watch        # rebuild on change
-npm test             # unit tests (vitest + jsdom)
-npm run test:e2e     # engine tests in Playwright WebKit (first run: npx playwright install webkit)
-npm run typecheck
-npm run app          # build, sign and install the macOS app (see below)
-npm run fixtures     # serve test-pages/ on http://127.0.0.1:5179 for manual testing (checklist: docs/safari-checklist.md)
+npm test                          # unit tests
+npx playwright install webkit     # once
+npm run test:e2e                  # browser tests
+npm run fixtures                  # practice pages on http://127.0.0.1:5179
 ```
 
-## Install permanently (macOS)
+[Development](docs/development.md) explains the architecture, the Safari quirks behind it, and how to add generators or a language. Bug reports and pull requests are welcome: see [Contributing](CONTRIBUTING.md).
 
-1. Xcode → Settings → Accounts: add your Apple ID (a free one is enough).
-2. `npm run app` builds and signs the app in `xcode/Fakefill`, installs it to `/Applications` and opens it. With several teams, choose one: `FAKEFILL_TEAM=XXXXXXXXXX npm run app`.
-3. Turn Fakefill on in Safari → Settings → Extensions and allow it on every website.
+## Credits
 
-Run `npm run app` again after changing the code. The installed app is a different extension to Safari than the temporary one, with its own storage: move your data with Options → Backup, then remove the temporary one.
-The Xcode project lists the files of `dist/` one by one; the script stops if a new one is missing from it.
+Fakefill is inspired by [Fake Data](https://fakedata.pro), an extension for Chrome. It is an independent project with its own code, not affiliated with or endorsed by the makers of Fake Data.
 
-## Load temporarily in Safari
+It bundles [Faker](https://github.com/faker-js/faker) and [sval](https://github.com/Siubaak/sval); see [third-party notices](THIRD-PARTY-NOTICES.md).
 
-1. Safari → Settings → Advanced → turn on "Show features for web developers".
-2. Developer tab → turn on "Allow unsigned extensions".
-3. Developer tab → **Add Temporary Extension…** → pick `dist/`. Safari removes it when it quits or after 24 h.
-4. Allow Fakefill on websites: click its toolbar button or go to Safari → Settings → Extensions and choose "Always Allow on Every Website". Content scripts don't run until you do.
-5. After rebuilding, reload the extension in Safari's Developer settings and reload the page.
+## License
 
-## Layout
-
-- `src/content/`: always-loaded content script (focus tracking, double-click triggers, popup bridge)
-- `src/engine/`: fill engine (faker generators, heuristics, filler, rules, custom code, undo), injected into a frame on first use
-- `src/background/`: injects the engine on request, initialises storage
-- `src/popup/`, `src/options/`: toolbar popup and options page; HTML/CSS in `public/`
-- `src/shared/`: storage schema, settings, shared types; interface texts: `i18n.ts` (the English text is the key) and `pl.ts`, manifest texts in `public/_locales/`
-- `test/unit/`, `test/e2e/`, `test-pages/`: tests and fixture pages
+[MIT](LICENSE)

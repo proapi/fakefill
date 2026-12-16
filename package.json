@@ -1,9 +1,12 @@
 {
   "name": "fakefill",
-  "version": "0.1.0",
+  "version": "0.9.0",
   "private": true,
   "type": "module",
-  "description": "Safari Web Extension that fills inputs and forms with fake data.",
+  "description": "Safari extension that fills forms with realistic fake data.",
+  "license": "MIT",
+  "repository": "github:proapi/fakefill",
+  "engines": { "node": ">=22.12" },
   "scripts": {
     "build": "node scripts/build.mjs",
     "watch": "node scripts/build.mjs --watch",
