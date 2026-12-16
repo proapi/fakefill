@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Payment card</title><link rel="stylesheet" href="fixtures.css"></head>
+<body>
+<h1>Payment card</h1>
+<form id="f1" onsubmit="return false">
+  <label>Name on card <input id="holder"></label>
+  <label>Card number <input type="tel" name="number" id="number" autocomplete="cc-number" placeholder="1234 1234 1234 1234" maxlength="19"></label>
+  <label>Expiration <input id="exp" autocomplete="cc-exp" placeholder="MM / YY" pattern="(0[1-9]|1[0-2])/[0-9]{2}"></label>
+  <label>CVC <input type="password" id="cvc" maxlength="4"></label>
+</form>
+<form id="f2" onsubmit="return false">
+  <label>Imię i nazwisko na karcie <input id="pl-holder"></label>
+  <label>Numer karty <input id="pl-number"></label>
+  <label>Data ważności karty <input id="pl-exp" placeholder="MM/RRRR"></label>
+  <label>Data ważności (month) <input type="month" id="pl-month" autocomplete="cc-exp"></label>
+  <label>Miesiąc <input id="pl-mm" autocomplete="cc-exp-month" maxlength="2"></label>
+  <label>Rok <input type="number" id="pl-yy" autocomplete="cc-exp-year"></label>
+  <label>Kod CVV <input type="number" id="pl-cvv"></label>
+</form>
+</body></html>

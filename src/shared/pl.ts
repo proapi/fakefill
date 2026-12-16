@@ -20,6 +20,7 @@ export const pl = {
   'Text': 'Tekst',
   'Date & time': 'Data i godzina',
   'Number': 'Liczba',
+  'Card Number': 'Numer karty płatniczej',
   'PESEL': 'PESEL',
   'NIP': 'NIP',
   'REGON': 'REGON',

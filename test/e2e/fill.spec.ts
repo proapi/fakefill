@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import { valid } from '../polish-valid';
+import { valid } from '../number-valid';
 
 const ENGINE = fileURLToPath(new URL('../../dist/engine.js', import.meta.url));
 
@@ -285,4 +285,22 @@ test('Polish numbers', async ({ page }) => {
   expect(await v('account2')).toBe(await v('account'));
   expect(valid.idCard(await v('idcard'))).toBe(true);
   expect(await page.evaluate(() => (document.getElementById('f1') as HTMLFormElement).checkValidity())).toBe(true);
+});
+
+test('payment card', async ({ page }) => {
+  await open(page, 'card');
+  await fill(page, 'page');
+  expect(await val(page, '#number')).toMatch(/^\d{4}( \d{4}){3}$/);
+  expect(valid.card((await val(page, '#number')).replace(/ /g, ''))).toBe(true);
+  expect(valid.card(await val(page, '#pl-number'))).toBe(true);
+  expect(await val(page, '#holder')).toBe(await val(page, '#pl-holder'));
+  expect(await val(page, '#holder')).toMatch(/\S \S/);
+  expect(await val(page, '#exp')).toMatch(/^(0[1-9]|1[0-2])\/\d{2}$/);
+  expect(await val(page, '#cvc')).toMatch(/^\d{3}$/);
+  expect(await val(page, '#pl-exp')).toMatch(/^(0[1-9]|1[0-2])\/20\d{2}$/);
+  expect(await val(page, '#pl-month')).toMatch(/^20\d{2}-\d{2}$/);
+  expect(await val(page, '#pl-mm')).toMatch(/^(0[1-9]|1[0-2])$/);
+  expect(await val(page, '#pl-yy')).toMatch(/^20\d{2}$/);
+  expect(await val(page, '#pl-cvv')).toMatch(/^\d{3}$/);
+  expect(await page.evaluate(() => Array.from(document.forms).every((f) => f.checkValidity()))).toBe(true);
 });

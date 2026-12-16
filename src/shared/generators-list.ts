@@ -27,6 +27,7 @@ export const DEFAULT_GENERATORS = [
   { id: 'text', label: 'Text' },
   { id: 'dateTime', label: 'Date & time' },
   { id: 'number', label: 'Number' },
+  { id: 'cardNumber', label: 'Card Number' },
   { id: 'pesel', label: 'PESEL' },
   { id: 'nip', label: 'NIP' },
   { id: 'regon', label: 'REGON' },
@@ -38,6 +39,10 @@ export const DEFAULT_GENERATORS = [
 const POLISH_IDS = ['pesel', 'nip', 'regon', 'iban', 'idCard'] as const;
 export type PolishId = (typeof POLISH_IDS)[number];
 export const isPolishId = (id: string | null | undefined): id is PolishId => (POLISH_IDS as readonly string[]).includes(id ?? '');
+
+/** Numbers that are written in the format a field asks for, and don't depend on the data language. */
+export type FormattedId = PolishId | 'cardNumber';
+export const isFormattedId = (id: string | null | undefined): id is FormattedId => id === 'cardNumber' || isPolishId(id);
 
 export type DefaultGeneratorId = (typeof DEFAULT_GENERATORS)[number]['id'];
 

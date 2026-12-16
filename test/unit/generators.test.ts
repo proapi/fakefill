@@ -3,8 +3,8 @@ import { DEFAULT_GENERATORS, asciiSlug, fakerFor, formatDate, isoWeek } from '..
 import { FillSession } from '../../src/engine/session';
 
 describe('generators', () => {
-  it('has the 20 defaults and the 5 Polish numbers', () => {
-    expect(DEFAULT_GENERATORS).toHaveLength(25);
+  it('has the 20 defaults, the card number and the 5 Polish numbers', () => {
+    expect(DEFAULT_GENERATORS).toHaveLength(26);
   });
 
   it('every default produces a non-empty value in both locales', () => {
@@ -60,6 +60,7 @@ describe('generators', () => {
     const d = new Date(2024, 0, 5, 9, 7, 3);
     expect(formatDate(d, 'yyyy-MM-dd HH:mm:ss')).toBe('2024-01-05 09:07:03');
     expect(formatDate(d, 'dd.MM.yyyy')).toBe('05.01.2024');
+    expect(formatDate(d, 'MM/yy')).toBe('01/24');
     expect(isoWeek(new Date(2024, 0, 1))).toBe('2024-W01');
     expect(isoWeek(new Date(2021, 0, 3))).toBe('2020-W53');
   });

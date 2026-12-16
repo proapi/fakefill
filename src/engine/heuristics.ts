@@ -1,5 +1,6 @@
 /** Automatic recognition: picks a generator from a field's type, autocomplete token, label and attributes. */
 import { isPolishId } from '../shared/generators-list';
+import { cardField, expiryHints } from './card';
 import { yearsAgo, type GenHints, type GeneratorId } from './generators';
 import { inputType } from './collect';
 import { isElement, isInput } from './realm';
@@ -83,6 +84,7 @@ const RULES: Rule[] = [
   ['regon', /\bregon\b/],
   ['iban', /\b(iban|nrb|bank account|(nr|numer|numeru) (konta|rachunku)|(konto|konta) bankowe(go)?|rachun(ek|ku) bankow(y|ego))\b/],
   ['idCard', /\b(id card|identity card|(nr|numer|numeru) dowodu(?! (zakupu|sprzedazy|wplaty|dostawy|rejestracyjnego))|dowod(u)? osobist(y|ego))\b/],
+  ['fullName', /\b(imie i nazwisko|nazwisko i imie|first (and|&) last name)\b/],
   ['email', /\b(e ?mail|mail|correo)\b/],
   ['password', /\b(pass ?word|passwd|pass|pwd|haslo|hasla)\b/],
   ['username', /\b(user ?name|user ?id|login|nick ?name|nick|uzytkownik|uzytkownika)\b/],
@@ -181,11 +183,27 @@ export function wantsLocalAccount(el: Element): boolean {
   return !/\biban\b/.test(text) && /\b(nrb|konta|konto|rachunku|rachunek)\b/.test(text);
 }
 
+/** Payment card fields, whatever input type they use (tel and password are common). */
+function cardMatch(el: Element, type: string): Match | null {
+  if (!['', 'text', 'tel', 'number', 'password', 'month', 'search'].includes(type)) return null;
+  const field = autocompleteMatch(el) ? null : cardField(el, sources(el).map(([, s]) => s));
+  const reason = 'card field';
+  switch (field) {
+    case null: return null;
+    case 'number': return type === 'month' ? null : { generator: 'cardNumber', reason };
+    case 'name': return type === 'number' || type === 'month' ? null : { generator: 'fullName', reason };
+    case 'code': return { generator: 'number', options: { numberMin: 100, numberMax: 999, numberDecimals: 0 }, reason };
+    default: return { generator: type === 'number' ? 'number' : 'dateTime', options: expiryHints(el, field), reason };
+  }
+}
+
 const DATE_TYPES = new Set(['date', 'datetime-local', 'month', 'week', 'time']);
 
 /** The generator for a text-like field, or null when nothing recognises it (use fallback()). */
 export function classify(el: Element): Match | null {
   const type = isInput(el) ? inputType(el) : '';
+  const card = isInput(el) ? cardMatch(el, type) : null;
+  if (card) return card;
   if (DATE_TYPES.has(type)) {
     const ac = autocompleteMatch(el);
     const kw = ac?.generator === 'dateTime' ? ac : keywordMatch(el);

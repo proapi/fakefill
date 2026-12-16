@@ -191,3 +191,4 @@ The custom-JS spike is the riskiest one. Run it whenever convenient, but it must
 - [x] "Loaded libraries" for custom code: bundle faker and expose it as `faker` inside custom code. (Done in M3.)
 - [x] Polish interface: popup, options, Manage field dialog, context menu, error messages, manifest texts and the app window. Setting "Interface language" (automatic, English, Polish); generator code keeps using the English names, the Polish ones work too.
 - [x] Polish numbers: PESEL, NIP, REGON, bank account, ID card (`src/engine/polish.ts`), recognised automatically, also in `tel` and (the digit-only ones) `number` inputs. In the context menu they have their own submenu. Birth-date fields now use the person's birth date, so they match the PESEL.
+- [x] Payment cards (`src/engine/card.ts`): a "Card Number" generator with published test numbers, and recognition of expiry, CVC and cardholder fields.

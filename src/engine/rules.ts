@@ -77,6 +77,8 @@ export function findRule(el: Element, rules: FieldRules = emptyRules(), href: st
     const r = rules.named[namedKey(n)];
     if (r) return { type: 'named', rule: r, action: r.action };
   }
+  // <input name="number" autocomplete="cc-number"> isn't for the Number generator.
+  if (/\bcc-/i.test(el.getAttribute('autocomplete') ?? '')) return null;
   for (const n of names) {
     const g = generatorByName(n);
     if (g) return { type: 'generator-name', action: { kind: 'generator', generator: g } };

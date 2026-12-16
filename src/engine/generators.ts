@@ -4,6 +4,7 @@ import type { Faker } from '@faker-js/faker';
 import type { Locale } from '../shared/storage';
 
 import { DEFAULT_GENERATORS, DEFAULT_OPTIONS, type DefaultGeneratorId, type GenOptions } from '../shared/generators-list';
+import { cardNumber } from './card';
 import { iban, idCard, nip, pesel, regon } from './polish';
 
 export { DEFAULT_GENERATORS, DEFAULT_OPTIONS, type DefaultGeneratorId, type GenOptions };
@@ -18,7 +19,7 @@ export const isGeneratorId = (id: string): id is GeneratorId => GENERATOR_IDS.ha
 export const STABLE: ReadonlySet<GeneratorId> = new Set<GeneratorId>([
   'fullName', 'firstName', 'lastName', 'username', 'email', 'password', 'phone',
   'jobTitle', 'company', 'address', 'city', 'country', 'state', 'zip',
-  'pesel', 'nip', 'regon', 'iban', 'idCard',
+  'cardNumber', 'pesel', 'nip', 'regon', 'iban', 'idCard',
 ]);
 
 /** Options a field implies; `birth` asks for the identity's birth date. */
@@ -67,13 +68,14 @@ const pad = (n: number, len = 2) => String(n).padStart(len, '0');
 export function formatDate(d: Date, fmt: string): string {
   const parts: Record<string, string> = {
     yyyy: String(d.getFullYear()),
+    yy: pad(d.getFullYear() % 100),
     MM: pad(d.getMonth() + 1),
     dd: pad(d.getDate()),
     HH: pad(d.getHours()),
     mm: pad(d.getMinutes()),
     ss: pad(d.getSeconds()),
   };
-  return fmt.replace(/yyyy|MM|dd|HH|mm|ss/g, (t) => parts[t]);
+  return fmt.replace(/yyyy|yy|MM|dd|HH|mm|ss/g, (t) => parts[t]);
 }
 
 export function isoWeek(d: Date): string {
@@ -189,6 +191,7 @@ export function generate(id: GeneratorId, ctx: GenContext): string {
     case 'text': return f.lorem.paragraphs(opts.paragraphsPerText, '\n\n');
     case 'dateTime': return formatDate(pickDate(f, opts, identity), opts.dateFormat);
     case 'number': return number(ctx);
+    case 'cardNumber': return cardNumber(f);
     case 'pesel': return pesel(f, identity);
     case 'nip': return nip(f);
     case 'regon': return regon(f);

@@ -5,7 +5,7 @@ import { textValue } from '../../src/engine/filler';
 import { findRule } from '../../src/engine/rules';
 import { FillSession } from '../../src/engine/session';
 import { findGeneratorByName, setCustomGenerators } from '../../src/shared/generators-list';
-import { valid } from '../polish-valid';
+import { valid } from '../number-valid';
 
 const session = (locale: 'en' | 'pl' = 'pl') => new FillSession('form', fakerFor(locale));
 

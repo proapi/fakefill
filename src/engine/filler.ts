@@ -1,6 +1,6 @@
 import { formatDate, isGeneratorId, isoWeek, parseDate, pickDate } from './generators';
-import { formatFor } from './polish';
-import { customGenerator, isCustomId, isPolishId } from '../shared/generators-list';
+import { formatFor } from './formats';
+import { customGenerator, isCustomId, isFormattedId } from '../shared/generators-list';
 import { classify, fallback, wantsLocalAccount, type Match } from './heuristics';
 import { deepActiveElement, inputType, isContentEditableHost, isUsable, radioGroup, widgetKind } from './collect';
 import { enqueue, fillAriaCheckbox, fillCombobox, fillRadioGroup, type ComboChoice } from './widgets';
@@ -103,9 +103,9 @@ function applyPattern(el: Element, v: string, session: FillSession): string {
   return v;
 }
 
-/** A Polish number in the format the field's placeholder, length limits and pattern ask for. */
-function polishValue(el: Element, v: string, gen: string): string {
-  if (!isPolishId(gen)) return v;
+/** An identification or card number in the format the field's placeholder, length limits and pattern ask for. */
+function formattedValue(el: Element, v: string, gen: string): string {
+  if (!isFormattedId(gen)) return v;
   const limits = isInput(el) || isTextArea(el) ? el : null;
   const re = isInput(el) && el.pattern ? compilePattern(el.pattern) : null;
   const accepts = (s: string) =>
@@ -143,7 +143,7 @@ export function textValue(el: Element, session: FillSession, rule: RuleMatch | n
   const type = isInput(el) ? inputType(el) : '';
   let gen: string | null = null;
   const known = (id: string) => isGeneratorId(id) || (isCustomId(id) && !!customGenerator(id));
-  if (action?.kind === 'generator' && known(action.generator) && !(rule!.type === 'generator-name' && TYPED.has(type) && !isPolishId(action.generator))) {
+  if (action?.kind === 'generator' && known(action.generator) && !(rule!.type === 'generator-name' && TYPED.has(type) && !isFormattedId(action.generator))) {
     gen = action.generator;
   }
   // A value from user code (custom generator or code override) is used as is, even on typed inputs.
@@ -152,9 +152,9 @@ export function textValue(el: Element, session: FillSession, rule: RuleMatch | n
     const auto = gen ? null : classify(el);
     const codeFor = auto && session.hasCode(auto.generator) ? auto.generator : null;
     if (codeFor && (type === 'number' || type === 'range' || DATE_TYPES.has(type))) return truncate(el, session.value(codeFor, auto!.options, el));
-    // PESEL, NIP and REGON are digits only, so a number input can hold them.
+    // These are digits only, so a number input can hold them.
     const id = gen ?? auto?.generator;
-    if (type === 'number' && (id === 'pesel' || id === 'nip' || id === 'regon')) return session.value(id, undefined, el);
+    if (type === 'number' && (id === 'cardNumber' || id === 'pesel' || id === 'nip' || id === 'regon')) return session.value(id, undefined, el);
     if (type === 'number' || type === 'range') return numberValue(el, auto, session);
     if (DATE_TYPES.has(type)) return dateValue(el, type, auto, session);
   }
@@ -165,7 +165,7 @@ export function textValue(el: Element, session: FillSession, rule: RuleMatch | n
   if (session.hasCode(g)) return truncate(el, session.value(g, m.options, el));
   let v = session.value(g, m.options, el);
   if (singleLine) v = v.replace(/\s*\n+\s*/g, ' ');
-  v = polishValue(el, v, g);
+  v = formattedValue(el, v, g);
   v = applyLength(el, v, session, g);
   v = applyPattern(el, v, session);
   return v;

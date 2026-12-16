@@ -1,6 +1,5 @@
-/** Polish identification numbers with correct check digits, and the formats forms ask for. */
+/** Polish identification numbers with correct check digits. */
 import type { Faker } from '@faker-js/faker';
-import type { PolishId } from '../shared/generators-list';
 import type { Identity } from './generators';
 
 const digits = (f: Faker, n: number): string => f.string.numeric({ length: n, allowLeadingZeros: true });
@@ -45,7 +44,7 @@ export function regon(f: Faker): string {
 }
 
 /** The 14-digit REGON of a local unit of the same company. */
-function regon14(nine: string): string {
+export function regon14(nine: string): string {
   let unit = 1;
   return retry(() => withMod11(nine + String(unit++).padStart(4, '0'), [2, 4, 8, 5, 0, 9, 7, 3, 6, 1, 2, 4, 8]));
 }
@@ -72,40 +71,4 @@ export function idCard(f: Faker): string {
   const rest = digits(f, 5);
   const sum = weighted(rest, [7, 3, 1, 7, 3]) + [7, 3, 1].reduce((s, w, i) => s + w * (letters.charCodeAt(i) - 55), 0);
   return letters + (sum % 10) + rest;
-}
-
-const groups = (s: string, ...sizes: number[]): string[] => {
-  let i = 0;
-  return sizes.map((n) => s.slice(i, (i += n)));
-};
-
-const PLAIN: Record<PolishId, RegExp> = { pesel: /^\d{11}$/, nip: /^\d{10}$/, regon: /^\d{9}$/, iban: /^PL\d{26}$/, idCard: /^[A-Z]{3}\d{6}$/ };
-
-/** The ways forms want the same number written, the usual one first. `local`: an account number without "PL". */
-function formats(id: PolishId, v: string, local: boolean): string[] {
-  switch (id) {
-    case 'pesel': return [v];
-    case 'nip': return [v, groups(v, 3, 3, 2, 2).join('-'), groups(v, 3, 2, 2, 3).join('-'), 'PL' + v];
-    case 'regon': return [v, regon14(v)];
-    case 'idCard': return [v, groups(v, 3, 6).join(' ')];
-    case 'iban': {
-      const nrb = v.slice(2);
-      const spaced = groups(nrb, 2, 4, 4, 4, 4, 4, 4).join(' ');
-      return local ? [nrb, spaced, v, 'PL' + spaced] : [v, 'PL' + spaced, nrb, spaced];
-    }
-  }
-}
-
-/** "123-456-78-90" and "___-___-__-__" have the same shape, "ABC 123456" and "XXX 000000" too. */
-const shape = (s: string): string => s.trim().replace(/[\dA-Za-z_]/g, '#');
-
-/**
- * Writes a generated number the way the field wants it: in its placeholder's format when that is
- * recognisable, else the first format that `accepts` (length and pattern) allows.
- */
-export function formatFor(id: PolishId, v: string, local: boolean, placeholder: string, accepts: (s: string) => boolean): string {
-  if (!PLAIN[id].test(v)) return v; // changed by the user's "after" code
-  const fitting = formats(id, v, local).filter(accepts);
-  const wanted = /[\d_#X]/.test(placeholder) ? shape(placeholder) : null; // not a hint in words
-  return fitting.find((x) => shape(x) === wanted) ?? fitting[0] ?? v;
 }
